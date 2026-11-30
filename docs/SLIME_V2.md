@@ -37,6 +37,6 @@ projectile, zone (tròn/vòng/quạt), aura (sát thương / hồi máu / giải
 ---
 ## Bản cập nhật v1.10 (sửa lỗi + tính năng)
 - **Boss kẹt**: bán kính va chạm ĐỊA HÌNH của quái tách khỏi bán kính chiến đấu (`Monster.cr = min(radius, 0.42)`); AI/chỉ số/combat không đổi. Test: `tests/bossMovement.test.mjs`.
-- **Đếm ngược + thả sớm** (`src/ui/WavePanel.js`, `director.callEarly`, `config/earlyWave.js`): thưởng = (20 + 4·đợt) × (còn lại / tổng) × rewardMul; khóa 5 giây sau mỗi đợt để không lạm dụng; phím N. Chế độ nhiều người không bật.
+- **Đếm ngược + thả sớm** (`src/ui/WavePanel.js`, `director.callEarly`, `config/earlyWave.js`): thưởng = (20 + 4·đợt) × (còn lại / tổng) × rewardMul; phím N. Chế độ nhiều người không bật.
 - **Bảng quái trên bản đồ** (`src/ui/MonsterPanel.js`, `monsterList.js`): dưới minimap, chạm tiêu đề để thu gọn, cập nhật 5 lần/giây.
 - **Diện tích 2x2** tháp/tường/cây: logic đã đúng 2x2 (ảnh dư chỉ hiển thị); khóa bằng `tests/footprint.test.mjs`.
