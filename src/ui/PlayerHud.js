@@ -59,11 +59,10 @@ export class PlayerHud {
       this.bg.clear(); glassPanel(this.bg, x, y, cardW, cardH, 16, { alpha: 0.86, gloss: 0.08 });
       let cx = x, cy = y + cardH + 6; const h = 24, g = 6; this.chipBg.clear();
       for (const k of ['gold', 'wave', 'mob']) { const c = this.chips[k]; if (cx > x && cx + c.w > this.maxRight) { cx = x; cy += h + g; } c.x = cx; c.y = cy; glassPanel(this.chipBg, cx, cy, c.w, h, 12, { alpha: 0.82, gloss: 0.07, shadow: false }); cx += c.w + g; }
-      this.bottom = cy + h; const gc = this.chips.gold; this.goldRect = { x: gc.x, y: gc.y, w: gc.w, h };
+      this.bottom = cy + h + 6; const gc = this.chips.gold; this.goldRect = { x: gc.x, y: gc.y, w: gc.w, h };
     }
     const bumpK = this.bump > 0 ? 1 + 0.18 * Math.sin(Math.PI * (1 - this.bump)) : 1; if (st.gold !== this.lastGold) { if (this.lastGold >= 0) this.bump = 1; this.lastGold = st.gold; } this.bump = Math.max(0, this.bump - dt * 4.5);
     for (const k of ['gold', 'wave', 'mob']) { const c = this.chips[k], sc = k === 'gold' ? bumpK : 1; c.ico.setPosition(c.x + 8 + 8, c.y + 12).setDisplaySize(16 * sc, 16 * sc); c.tx.setPosition(c.x + 8 + 16 + 4, c.y + 12).setOrigin(0, 0.5).setScale(sc); }
     this.chips.gold.tx.setColor(this.bump > 0 ? '#fff3b0' : '#ffffff');
-    this.bottom += 6;
   }
 }

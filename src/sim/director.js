@@ -55,7 +55,7 @@ export class WaveDirector {
   }
   // ---- Thả đợt sớm (chế độ đơn): thưởng vàng theo thời gian còn lại ----
   countdownFull() { return this.wave === 0 ? this.settings.firstWaveDelay : this.settings.interval; }
-  canCallEarly() { return this.wave < this.settings.totalWaves && Number.isFinite(this.countdown) && this.countdown > EARLY_WAVE.minRemaining && (this.wave === 0 || this.sinceWave >= EARLY_WAVE.minGap); }
+  canCallEarly() { return this.wave < this.settings.totalWaves && Number.isFinite(this.countdown) && this.countdown > EARLY_WAVE.minRemaining; }
   earlyBonus() { return this.wave < this.settings.totalWaves ? earlyBonus(this.wave + 1, this.countdown, this.countdownFull(), this.diff.rewardMul ?? 1) : 0; }
   // Trả về {wave, bonus} (bonus để phía gọi cộng vàng) hoặc null nếu chưa thả được.
   callEarly() { if (!this.canCallEarly()) return null; const bonus = this.earlyBonus(), wave = this.wave + 1; this.startWave(); return { wave, bonus }; }

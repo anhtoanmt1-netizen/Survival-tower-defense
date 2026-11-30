@@ -4,7 +4,7 @@ import { summarize, totalOf } from './monsterList.js';
 import { ensureSlimeV2 } from '../render/slimeArtPhaser.js';
 // Bảng "QUÁI TRÊN BẢN ĐỒ": icon + tên + số lượng từng loại đang sống. Nhỏ gọn, nền trong, chạm tiêu đề để thu gọn. Cập nhật ~5 lần/giây, chỉ vẽ lại khi dữ liệu đổi.
 const T = (size, weight = 600, color = '#fff') => ({ fontFamily: FONT, fontSize: size + 'px', fontStyle: String(weight), color, shadow: { offsetX: 0, offsetY: 1, blur: 3, color: '#000000cc', fill: true } });
-const ROW = 26, HEAD = 26, PAD = 6;
+const ICX = 24, NX = 42, ROW = 28, HEAD = 26, PAD = 6;
 const hexNum = (h) => parseInt(h.slice(1), 16);
 export class MonsterPanel {
   constructor(scene) {
@@ -17,7 +17,7 @@ export class MonsterPanel {
   hits(p) { const r = this.rect; return this.shown && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
   row(i) {
     if (this.rows[i]) return this.rows[i]; const S = this.S, a = this.scene.add;
-    return (this.rows[i] = { img: S(a.image(0, 0, '__DEFAULT').setDepth(1002)), name: S(a.text(0, 0, '', T(11, 600)).setDepth(1002)), cnt: S(a.text(0, 0, '', T(13, 800)).setOrigin(1, 0.5).setDepth(1002)), nameKey: '' });
+    return (this.rows[i] = { img: S(a.image(0, 0, '__DEFAULT').setDepth(1002)), name: S(a.text(0, 0, '', T(11, 700)).setDepth(1002)), cnt: S(a.text(0, 0, '', T(13, 800)).setOrigin(1, 0.5).setDepth(1002)), nameKey: '' });
   }
   fit(r, name, maxW) { if (r.nameKey === name + '|' + maxW) return; r.nameKey = name + '|' + maxW; r.name.setText(name); if (r.name.width > maxW) { let s = name; while (s.length > 3 && r.name.width > maxW) { s = s.slice(0, -1); r.name.setText(s.trimEnd() + '…'); } } }
   setShown(v) { if (v === this.shown) return; this.shown = v; for (const o of [this.bg, this.rowsG, this.head, this.total, this.chev, this.zone]) o.setVisible(v); if (!v) { for (const r of this.rows) { r.img.setVisible(false); r.name.setVisible(false); r.cnt.setVisible(false); } this.rect = { x: -99, y: -99, w: 0, h: 0 }; this.zone.input.enabled = false; } else { this.zone.input.enabled = true; this.sig = ''; } }
@@ -30,10 +30,12 @@ export class MonsterPanel {
     this.head.setPosition(x + 10, y + 8); this.total.setText(String(total)).setPosition(x + w - 26, y + 6); this.chev.setText(this.collapsed ? '▸' : '▾').setPosition(x + w - 20, y + 7); this.zone.setPosition(x, y).setSize(w, HEAD);
     this.rowsG.clear(); const emptyTxt = this.rows[0];
     vis.forEach((e, i) => {
-      const r = this.row(i), ry = y + HEAD + PAD + i * ROW, key = e.v2 ? ensureSlimeV2(this.scene, e.id) : 'slime_' + e.type, sz = e.boss ? 34 : e.v2 ? 28 : 26;
-      this.rowsG.fillStyle(hexNum(e.color), 0.22).fillRoundedRect(x + 6, ry + 1, w - 12, ROW - 2, 8); this.rowsG.fillStyle(hexNum(e.color), 0.95).fillRoundedRect(x + 6, ry + 4, 3, ROW - 8, 1.5);
-      r.img.setTexture(key, 'idle_0').setDisplaySize(sz, sz).setPosition(x + 26, ry + ROW / 2 + (e.boss ? 1 : 2)).setVisible(true);
-      this.fit(r, (e.boss ? '★ ' : '') + e.name, w - 26 - 18 - 34); r.name.setPosition(x + 44, ry + ROW / 2).setOrigin(0, 0.5).setVisible(true); r.cnt.setText('×' + e.count).setPosition(x + w - 12, ry + ROW / 2).setVisible(true);
+      const r = this.row(i), ry = y + HEAD + PAD + i * ROW, cy = ry + ROW / 2, key = e.v2 ? ensureSlimeV2(this.scene, e.id) : 'slime_' + e.type, col = hexNum(e.color);
+      this.rowsG.fillStyle(col, 0.2).fillRoundedRect(x + 6, ry + 1, w - 12, ROW - 2, 8); this.rowsG.fillStyle(col, 0.95).fillRoundedRect(x + 6, ry + 5, 3, ROW - 10, 1.5);
+      this.rowsG.fillStyle(0x000000, 0.28).fillCircle(x + ICX, cy, 11); this.rowsG.lineStyle(1.5, col, 0.9).strokeCircle(x + ICX, cy, 11); // ô icon cố định: mọi icon cùng tâm, cùng cỡ
+      r.img.setTexture(key, 'idle_0'); const fr = r.img.frame, k = 19 / Math.max(fr.width, fr.height);
+      r.img.setOrigin(0.5, 0.5).setScale(k).setPosition(x + ICX, cy + 0.5).setVisible(true);
+      this.fit(r, (e.boss ? '★ ' : '') + e.name, w - NX - 40); r.name.setOrigin(0, 0.5).setPosition(x + NX, cy).setVisible(true); r.cnt.setText('×' + e.count).setOrigin(1, 0.5).setPosition(x + w - 12, cy).setVisible(true);
     });
     for (let i = vis.length; i < this.rows.length; i++) { const r = this.rows[i]; r.img.setVisible(false); r.name.setVisible(false); r.cnt.setVisible(false); }
     if (more > 0) { const r = this.row(vis.length); r.img.setVisible(false); r.cnt.setVisible(false); r.nameKey = ''; r.name.setText(`+${more} loại khác`).setPosition(x + 12, y + HEAD + PAD + vis.length * ROW + 8).setOrigin(0, 0.5).setColor('#cfe0d2').setVisible(true); } else if (!vis.length && !this.collapsed) { const r = this.row(0); r.img.setVisible(false); r.cnt.setVisible(false); r.nameKey = ''; r.name.setText('Chưa có quái').setPosition(x + 12, y + HEAD + 12).setOrigin(0, 0.5).setColor('#9fb3a6').setVisible(true); }
