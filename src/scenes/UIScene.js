@@ -2,6 +2,8 @@ import { settings, VIEW_PRESETS, viewPresetOf } from '../config/settings.js';
 import Phaser from 'phaser';
 import { glassPanel } from '../ui/glass.js';
 import { PlayerHud } from '../ui/PlayerHud.js';
+import { WavePanel } from '../ui/WavePanel.js';
+import { MonsterPanel } from '../ui/MonsterPanel.js';
 import { computeActionRow } from '../ui/actionRow.js';
 import { Joystick } from '../input/Joystick.js';
 import { ActionButton } from '../ui/ActionButton.js';
@@ -47,6 +49,7 @@ export class UIScene extends Phaser.Scene {
     // --- HUD: khung nền bo góc + chữ + thanh đếm ngược đợt ---
     // HUD: chỉ chữ, nền trong suốt (viền chữ đen giữ cho dễ đọc trên mọi nền)
     const I = (k, tint) => S(this.add.image(0, 0, 'ui_icon_' + k).setDepth(1000).setTint(tint));
+    this.waveP = new WavePanel(this, { onCall: () => this.d.game.callNextWave?.() }); this.monP = new MonsterPanel(this); // đếm ngược + thả sớm; danh sách quái trên bản đồ
     this.hud = new PlayerHud(this, { name: this.d.player.name, shirt: this.d.player.shirt }); // HUD nhân vật: avatar, tên, tim, chip vàng/đợt/quái
     this.setBtn = new ActionButton(this, { color: 0x3a5a48, iconKey: 'ui_icon_gear', onTap: () => { audio.play('open'); game.opts.openSettings?.(); } });
     // Nút TẦM NHÌN CAMERA (cạnh minimap, cùng kích thước/kiểu với nút Cài đặt): chạm để đổi vòng Gần -> Xa -> Rộng; cùng giá trị với mục "Tầm nhìn camera" trong Cài đặt
@@ -163,7 +166,7 @@ export class UIScene extends Phaser.Scene {
   isUiPointer(p, noJoy = false) {
     const inR = (x, y, w, h) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h, near = (b) => Math.hypot(p.x - b.hit.x, p.y - b.hit.y) <= b.hit.r + 8, S = this.mmSize;
     return (!noJoy && this.joystick.ownsPointer(p)) || inR(this.mmX - S, this.mmY, S, S) || near(this.btn) || near(this.setBtn) || near(this.camBtn) || near(this.spdBtn) || (this.dashUp.parts[0].visible && near(this.dashUp)) || inR(this.goldRect.x, this.goldRect.y, this.goldRect.w, this.goldRect.h) || Object.values(this.sk).some(near)
-      || (this.buildOpen && inR(this.menuX - this.MW / 2, this.menuY - this.MH / 2, this.MW, this.MH)) || [this.mmBack, this.mmShrink].some((b) => b.visible && b.getBounds().contains(p.x, p.y));
+      || this.waveP.hits(p) || this.monP.hits(p) || (this.buildOpen && inR(this.menuX - this.MW / 2, this.menuY - this.MH / 2, this.MW, this.MH)) || [this.mmBack, this.mmShrink].some((b) => b.visible && b.getBounds().contains(p.x, p.y));
   }
   drawMinimap(g, game, world, cam, player, x0, y0, sx, sy, ts) { // lớp động của minimap; vẽ thưa nhịp theo chế độ hiệu năng (đồ họa giữ nguyên, chỉ giảm số lần vẽ lại)
     const S = this.mmSize; g.clear();
@@ -206,6 +209,14 @@ export class UIScene extends Phaser.Scene {
     const nextWave = dir.wave + 1, ns = dir.wave < total ? dir.specFor(nextWave) : null, next = ns ? `${dir.wave === 0 ? 'Đợt đầu' : 'Đợt ' + nextWave} sau ${cdn}s (${ns.count} slime${ns.boss ? ', THỬ THÁCH' : ''})` : 'Đã xuất hiện đủ ' + total + ' đợt – diệt hết để thắng';
     // HUD: icon vector + số (nền trong suốt, chữ có viền)
     this.hud.update(ms / 1000, { hp: player.hp, maxHp: player.maxHp, gold: game.economy.gold, wave: dir.wave, total, active: world.active, dead: player.dead, info: diff.name });
+    // bảng đếm ngược đợt kế + thả sớm (đặt ngay dưới HUD nhân vật); bảng quái dưới minimap (ẩn khi minimap phóng to)
+    { const { width, height } = this.scale, ins = safeInsets(), hudW = this.mmX - this.mmSize - 8 - 17 * this.u * 2 - 16 - this.hx, ww = Math.round(Phaser.Math.Clamp(hudW, 150, 210));
+      const sup = game.supportsEarlyWave === true && typeof dir.canCallEarly === 'function', full = dir.countdownFull?.() ?? WAVE_SETTINGS.interval, more = dir.wave < total, early = sup && dir.canCallEarly();
+      this.waveP.layout(this.hx, Math.round(this.hud.bottom || this.hy + 60), ww);
+      this.waveP.update(ms / 1000, { show: more && Number.isFinite(dir.countdown) && !player.dead, wave: nextWave, remaining: dir.countdown, full, count: ns ? ns.count + (ns.plan?.boss ? 1 : 0) : 0, boss: !!(ns && (ns.boss || ns.plan?.boss)), bonus: early ? dir.earlyBonus() : 0, canCall: early && !game.pause.frozen, supportsCall: sup });
+      const mw = Math.round(Phaser.Math.Clamp(this.mmSize + 8, 150, 190)), my = this.mmY + this.mmSize + (this.mmBack.visible ? 44 : 14);
+      this.monP.layout(this.mmX - mw, my, mw, Math.min(230, Math.max(80, height * 0.34 - ins.top)));
+      this.monP.update(ms / 1000, world.monsters, !this.expanded && !player.dead); }
     // nhãn gợi ý khi game đang tự tạm dừng vì bảng nâng cấp
     this.setBtn.setState({ alpha: 1 }); this.camBtn.setState({ alpha: 1 });
     this.goldRect = this.hud.goldRect; this.goldZone.setPosition(this.goldRect.x, this.goldRect.y).setSize(this.goldRect.w, this.goldRect.h);

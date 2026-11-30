@@ -1,11 +1,13 @@
 import { SLIMES, MONSTER_SETTINGS } from '../config/slimes.js';
 import { runtimeCfg } from '../config/slimeRuntime.js';
 import { StatusSet } from './status.js';
+// Bản đồ tìm đường theo từng ô (1 ô là đủ rộng) nên thân va chạm với địa hình không được rộng hơn 1 ô: boss to hơn (r > 0,5) từng bị kẹt ở hành lang hẹp/sát cây.
+export const TERRAIN_R_MAX = 0.42;
 // Logic quái vật thuần (không phụ thuộc Phaser) để kiểm thử mô phỏng. Quái KHÔNG tấn công tháp, không xuyên vật cản.
 export class Monster {
   constructor() { this.view = null; this.alive = false; }
   init(type, x, y, hpMul = 1, speedMul = 1, rewardMul = 1) {
-    const c = SLIMES[type] || runtimeCfg(type); this.type = type; this.cfg = c; this.reward = Math.round(c.reward * rewardMul); this.x = x; this.y = y; this.r = c.radius;
+    const c = SLIMES[type] || runtimeCfg(type); this.type = type; this.cfg = c; this.reward = Math.round(c.reward * rewardMul); this.x = x; this.y = y; this.r = c.radius; this.cr = Math.min(c.radius, TERRAIN_R_MAX); // r: bán kính chiến đấu/đẩy nhau; cr: bán kính va chạm địa hình
     this.maxHp = this.hp = c.hp * hpMul; this.speed = c.speed * speedMul; this.slow = 1;
     this.slowT = 0; this.slowPct = 0; this.burnT = 0; this.burnDps = 0; this.burnAcc = 0; this.burnDur = 0; this.spreadChance = 0; this.spreadRadius = 0;
     this.alive = true; this.dying = false; this.dieT = 0; this.attackCd = 0; this.hitFlash = 0; this.barT = 0; this.hpShown = 1; this.burnNum = 0; this.burnNumT = 0; this.state = 'move'; this.vx = 0; this.vy = 0; this.faceLeft = false;
@@ -15,7 +17,7 @@ export class Monster {
     return this;
   }
   collides(grid, x, y) {
-    const r = this.r;
+    const r = this.cr;
     for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) if (!grid.isWalkable(tx, ty)) return true;
     return false;
   }

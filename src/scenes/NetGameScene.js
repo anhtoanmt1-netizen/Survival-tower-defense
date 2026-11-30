@@ -18,6 +18,7 @@ const TS = GAME_CONFIG.tileSize, KIND_COLOR = { arrow: 0xffffff, ice: 0x8fd0ff, 
 // Chế độ nhiều người: KHÔNG mô phỏng gì cục bộ. Hiển thị trạng thái do server gửi (qua Mirror) và gửi lệnh lên server.
 // Chỉ nhân vật của chính mình được dự đoán cục bộ (di chuyển) và gửi vị trí để server kiểm tra.
 export class NetGameScene extends GameScene {
+  get supportsEarlyWave() { return false; } // máy chủ quyết định đợt quái: không thả sớm ở chế độ nhiều người
   constructor() { super(); this.scene_key = 'Game'; }
   create() {
     const S = (this.session = this.opts.session), mir = (this.mir = S.mirror), map = mir.map; this.map = map; this.grid = mir.grid;

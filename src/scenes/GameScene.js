@@ -124,7 +124,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', this.panDown, this);
     this.input.on('pointermove', (p) => { if (this.placing && p.id === this.placing.id) this.updateGhost(p); else this.panMove(p); });
     this.input.on('pointerup', (p) => { this.endPlacement(p); this.panUp(p); }); this.input.on('pointerupoutside', (p) => { this.endPlacement(p); this.panUp(p); });
-    const k = this.input.keyboard; this.keys = k.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT'); k.on('keydown-SPACE', () => this.useDash()); k.on('keydown-SHIFT', () => this.useDash());  // Dash cho bàn phím
+    const k = this.input.keyboard; this.keys = k.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT'); k.on('keydown-N', () => this.callNextWave()); k.on('keydown-SPACE', () => this.useDash()); k.on('keydown-SHIFT', () => this.useDash());  // Dash cho bàn phím
     if (this.opts.debug) { // phím debug cho dev: ?debug=1
       k.on('keydown-H', () => this.player.hurt()); k.on('keydown-B', () => this.player.startBuild()); k.on('keydown-K', () => this.player.die());
       k.on('keydown-X', () => { let b = null, bd = 1e9; for (const m of this.world.monsters) { if (m.dying) continue; const d = (m.x - this.player.x) ** 2 + (m.y - this.player.y) ** 2; if (d < bd) { bd = d; b = m; } } if (b) this.world.damage(b, 9999); });
@@ -151,6 +151,14 @@ export class GameScene extends Phaser.Scene {
     if (this.state !== 'playing' || this.player.dead) return; const d = this.player.dash; if (d.maxed) return this.panels.toast('Lướt đã đạt cấp tối đa.');
     const cost = d.upgradeCost(this.diff.upgradeMul); if (!this.economy.spend(cost)) return this.panels.toast(`Không đủ vàng (cần ${cost}).`);
     d.upgrade(); audio.play('speed'); this.fx.float(this.player.x * TS, this.player.y * TS - 40, `${DASH.name} LV${d.level}`, '#9ad0ff'); this.panels.toast(`${DASH.name} LV${d.level}: hồi ${d.cooldown}s · ${d.distance.toFixed(1).replace('.', ',')} ô`, 'ok');
+  }
+  // --- Thả đợt kế sớm: nhận vàng thưởng theo thời gian còn lại (xem config/earlyWave.js). Chỉ chế độ đơn (NetGameScene không bật cờ này). ---
+  get supportsEarlyWave() { return true; }
+  callNextWave() {
+    if (this.state !== 'playing' || this.pause.frozen || this.player.dead) return;
+    const r = this.director.callEarly(); if (!r) { this.panels.toast('Chưa thể thả đợt sớm lúc này.'); audio.play('error'); return; }
+    if (r.bonus > 0) { this.economy.add(r.bonus); this.fx.float(this.player.x * TS, this.player.y * TS - 40, '+' + r.bonus + ' (thả sớm)', '#ffd24a'); audio.play('coin'); }
+    this.panels.toast(`Thả đợt ${r.wave} sớm: +${r.bonus} vàng`, 'ok');
   }
   // --- Tốc độ game X1/X2/X3: chỉ nhân thời gian MÔ PHỎNG (chuyển động, quái, tháp, spawn, hồi chiêu, hoạt ảnh nhân vật/quái). UI, âm thanh, rung, tween của Phaser chạy theo đồng hồ thật. ---
   cycleSpeed() { this.setSpeed(nextSpeed(this.speed)); }
