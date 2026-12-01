@@ -35,16 +35,17 @@ import { TOWER_DISPLAY, WALL_DISPLAY } from '../config/art.js';
 import { Effects } from '../systems/Effects.js';
 import { Panels } from '../ui/panels.js';
 import { DPR } from '../ui/dpr.js';
+import { loading } from '../ui/loading.js';
 import { mulberry32 } from '../core/rng.js';
 const TS = GAME_CONFIG.tileSize, PAN_SLOP = 12; // px kéo tối thiểu để tính là kéo (không phải chạm)
 const KIND_COLOR = { arrow: 0xe8e4d8, ice: 0x8fd0ff, fire: 0xff8a2a };
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
   init(data) { this.opts = data; }
-  preload() { preloadWorldAssets(this); }
+  preload() { this.load.on('progress', (v) => loading.set(v * 40, 'Đang tải hình ảnh…')); preloadWorldAssets(this); }
   create() {
     const diff = (this.diff = getDifficulty(this.opts.difficulty)), map = (this.map = generateMap(this.opts.mapId)); this.grid = new Grid(map);
-    smoothWorldTextures(this); createFxTextures(this); createWaterTextures(this); createGrassTextures(this); this.grader = new TextureGrader(this);
+    loading.set(42, 'Đang dựng bản đồ…'); smoothWorldTextures(this); createFxTextures(this); createWaterTextures(this); createGrassTextures(this); this.grader = new TextureGrader(this);
     this.ground = new TerrainRenderer(this, map, settings.data.grade); this.objects = new ObjectLayer(this, map); this.ambient = new Ambient(this, this.objects); this.water = new WaterFx(this, map); this.lotus = new LotusLayer(this, map); this.grass = new GrassLayer(this, map);
     const rng = mulberry32((Date.now() ^ map.seed) >>> 0), s = map.playerStart;
     this.economy = new Economy({ ...ECON, startGold: diff.startGold, safetyIncome: diff.safetyIncome }); this.fx = new Effects(this); this.renderer = new MonsterRenderer(this, this.fx);
@@ -116,7 +117,9 @@ export class GameScene extends Phaser.Scene {
     this.ghost = this.add.sprite(0, 0, 'tower_0').setOrigin(0.5, 1).setAlpha(0.6).setVisible(false).setDepth(7e5); this.ghostG = this.add.graphics().setDepth(6.9e5);
     const cam = this.cameras.main; cam.setBounds(0, 0, map.width * TS, map.height * TS); cam.setBackgroundColor('#1b2a1b'); cam.roundPixels = true;
     cam.startFollow(this.player.sprite, true, 0.15, 0.15);
-    this.scale.on('resize', this.fitZoom, this); this.fitZoom(); this.unsub = settings.on((d, keys) => { if (keys.includes('display')) this.fitZoom(); if (keys.includes('grade')) this.queueGrade(); });
+    this.scale.on('resize', this.fitZoom, this); this.fitZoom(); cam.centerOn(this.player.x * TS, this.player.y * TS);
+    // Màn tải: giữ game đứng yên cho tới khi nền quanh nhân vật đã ghép xong (ghép trong worker, không treo máy)
+    this.loadFrames = 0; this.pause.set('load', true); loading.set(55, 'Đang ghép nền bản đồ…'); this.ground.prime(cam); this.unsub = settings.on((d, keys) => { if (keys.includes('display')) this.fitZoom(); if (keys.includes('grade')) this.queueGrade(); });
     this.applyGrade(); // áp cài đặt màu đã lưu ngay khi vào bản đồ
     this.events.once('shutdown', () => this.unsub?.()); this.events.once('destroy', () => this.unsub?.());
     audio.setMusic('calm'); this.musicT = 0;
@@ -132,6 +135,10 @@ export class GameScene extends Phaser.Scene {
       k.on('keydown-Z', () => this.director.queueDebug(20)); k.on('keydown-G', () => this.economy.add(500));
     }
     this.kv = new Phaser.Math.Vector2();
+  }
+  tickLoad() {
+    const p = this.ground.loadProgress(); loading.set(55 + 43 * p, p < 1 ? 'Đang ghép nền bản đồ…' : 'Hoàn tất…'); this.loadFrames++;
+    if ((p >= 1 && this.loadFrames > 3) || this.loadFrames > 60 * 25) { this.pause.set('load', false); loading.hide(); } // quá 25 giây thì vào game (nền còn lại tải nốt trong lúc chơi)
   }
   // Tầm nhìn: số ô thấy được theo cạnh NGẮN của màn hình (Gần 9 = như cũ). Cùng công thức cho dọc/ngang/mọi tỷ lệ -> không nhảy khung.
   fitZoom() { this.cameras.main.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width, this.scale.height) / (settings.data.display.view * TS), 0.3, 3 * DPR)); } // trần zoom nhân DPR: canvas có DPR× điểm ảnh nên cùng tầm nhìn cần zoom DPR× lớn hơn
@@ -275,6 +282,7 @@ export class GameScene extends Phaser.Scene {
     this.economy.update(dt, this.ts.towers.length, this.ts.buildCost()); this.ts.update(dt); this.checkEnd(dt); return hurt;
   }
   update(_, ms) {
+    if (this.pause.wanted.has('load')) this.tickLoad();
     const real = Math.min(0.05, ms / 1000), ui = this.scene.get('UI'), K = this.keys; perf.tick(real);
     let vec = ui?.joystick?.vec;
     const kx = (K.D.isDown || K.RIGHT.isDown ? 1 : 0) - (K.A.isDown || K.LEFT.isDown ? 1 : 0), ky = (K.S.isDown || K.DOWN.isDown ? 1 : 0) - (K.W.isDown || K.UP.isDown ? 1 : 0);

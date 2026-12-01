@@ -12,6 +12,7 @@ import { UIScene } from './scenes/UIScene.js';
 import { audio } from './systems/Audio.js';
 import { initScreen, bindScreen, stageSize } from './ui/screen.js';
 import { DPR, pickDpr } from './ui/dpr.js';
+import { loading } from './ui/loading.js';
 import { installTextQuality } from './ui/textQuality.js';
 import { initSettingsPanel } from './ui/settingsPanel.js';
 import { hydrateIcons, iconSvg, rasterizeIcons } from './ui/icons.js';
@@ -78,7 +79,7 @@ let unsubPerf = null;
 async function start() {
   if (!isUnlocked(settings.data.difficulty, settings.data.cleared)) { settings.set({ difficulty: 'easy' }); paintDiff(); } // chặn bắt đầu cấp đang khóa
   const t = typedId(); if (t.error) { $('err').textContent = t.error; return; } const id = t.id; $('err').textContent = '';
-  const btn = $('start'); btn.classList.add('busy');
+  const btn = $('start'); btn.classList.add('busy'); loading.show('Đang chuẩn bị…'); await new Promise((r) => requestAnimationFrame(() => r())); // cho trình duyệt kịp vẽ màn tải trước khi làm việc nặng
   const name = ($('name').value.trim() || 'Nông dân').slice(0, GAME_CONFIG.player.maxNameLength); settings.set({ name, lastMapId: id });
   currentMapId = id; const debug = new URLSearchParams(location.search).get('debug') === '1'; const [icons] = await Promise.all([rasterizeIcons(PHASER_ICONS), loadFonts()]); audio.unlock();
   $('menu').hidden = true; panel.setRun(id, runInfo(id)); $('endmodal').hidden = true; $('pauseov').hidden = true; btn.classList.remove('busy');
@@ -103,7 +104,7 @@ function onEnd(st) {
   $('endstats').innerHTML = [['Độ khó', d.name], ['Slime đã diệt', st.kills], ['Vàng kiếm được', st.gold], ['Số tháp đã xây', st.towers], ['Sát thương gây ra', st.damage.toLocaleString('vi-VN')], ['Thời gian sống sót', mmss(st.time)], ['Mã bản đồ', st.mapId]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('endmodal').hidden = false;
 }
-function backToMenu() { audio.stopAmbience(); unsubPerf?.(); unsubPerf = null; game?.destroy(true); game = null; bindScreen(null); panel.setRun(null); ['tpanel', 'skillmodal', 'toast', 'pauseov', 'endmodal'].forEach((id) => ($(id).hidden = true)); $('menu').hidden = false; $('mapid').value = ''; newPending(); showBest(); audio.setMusic('menu'); }
+function backToMenu() { loading.hide(); audio.stopAmbience(); unsubPerf?.(); unsubPerf = null; game?.destroy(true); game = null; bindScreen(null); panel.setRun(null); ['tpanel', 'skillmodal', 'toast', 'pauseov', 'endmodal'].forEach((id) => ($(id).hidden = true)); $('menu').hidden = false; $('mapid').value = ''; newPending(); showBest(); audio.setMusic('menu'); }
 $('start').onclick = start;
 $('resume').onclick = () => game?.scene.getScene('Game')?.togglePause();
 $('pauseset').onclick = () => panel.open(); $('menuset').onclick = () => panel.open();
