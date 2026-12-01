@@ -10,7 +10,9 @@ import { TERRAIN_THEMES, TERRAIN_THEME_CODES } from './map/terrain/themes.js';
 import { GameScene } from './scenes/GameScene.js';
 import { UIScene } from './scenes/UIScene.js';
 import { audio } from './systems/Audio.js';
-import { initScreen, bindScreen } from './ui/screen.js';
+import { initScreen, bindScreen, stageSize } from './ui/screen.js';
+import { DPR, pickDpr } from './ui/dpr.js';
+import { installTextQuality } from './ui/textQuality.js';
 import { initSettingsPanel } from './ui/settingsPanel.js';
 import { hydrateIcons, iconSvg, rasterizeIcons } from './ui/icons.js';
 import { MapPreview } from './ui/mapPreview.js';
@@ -80,9 +82,12 @@ async function start() {
   const name = ($('name').value.trim() || 'Nông dân').slice(0, GAME_CONFIG.player.maxNameLength); settings.set({ name, lastMapId: id });
   currentMapId = id; const debug = new URLSearchParams(location.search).get('debug') === '1'; const [icons] = await Promise.all([rasterizeIcons(PHASER_ICONS), loadFonts()]); audio.unlock();
   $('menu').hidden = true; panel.setRun(id, runInfo(id)); $('endmodal').hidden = true; $('pauseov').hidden = true; btn.classList.remove('busy');
+  pickDpr(perf.mode); installTextQuality(); const st = stageSize();
+  // DPR>1: canvas có (CSS×DPR) điểm ảnh, hiển thị thu về kích thước CSS (zoom=1/DPR); screen.js đổi kích thước khi khung đổi. DPR=1: đường cũ (RESIZE).
+  const scale = DPR > 1 ? { mode: Phaser.Scale.NONE, width: Math.round(st.w * DPR), height: Math.round(st.h * DPR), zoom: 1 / DPR } : { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' };
   game = new Phaser.Game({
     type: Phaser.AUTO, parent: 'game', backgroundColor: '#1b2a1b', pixelArt: true,
-    scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, input: { activePointers: 3 }, fps: { target: 60, ...(perf.p.fpsLimit ? { limit: perf.p.fpsLimit } : {}) },
+    scale, input: { activePointers: 3 }, fps: { target: 60, ...(perf.p.fpsLimit ? { limit: perf.p.fpsLimit } : {}) },
     scene: [],
   });
   bindScreen(game); perf.applyToGame(game); unsubPerf?.(); unsubPerf = settings.on((d, keys) => { if (keys.includes('perf')) perf.applyToGame(game); }); audio.startAmbience();

@@ -53,7 +53,7 @@ export class Player {
   revive(x, y) { this.dead = false; this.dieT = 0; this.sprite.setAngle(0); this.anim = null; this.state = ''; this.dash.cancel(); if (x !== undefined) { this.x = x; this.y = y; } }
   // Trả về true nếu sát thương được áp dụng. Có thời gian miễn thương ngắn sau mỗi lần trúng đòn.
   takeDamage(n) {
-    if (this.dead || this.invuln > 0 || this.skills.isActive('invincible')) return false;
+    if (this.dead || this.god || this.invuln > 0 || this.skills.isActive('invincible')) return false; // god: chế độ bất tử bật trong hộp nhập vàng
     this.hp = Math.max(0, this.hp - n); this.invuln = GAME_CONFIG.player.invulnTime;
     if (this.hp === 0) this.die(); else this.hurt();
     return true;

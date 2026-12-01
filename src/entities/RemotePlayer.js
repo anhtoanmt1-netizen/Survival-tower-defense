@@ -1,3 +1,4 @@
+import { FONT } from '../config/ui.js';
 import { GAME_CONFIG } from '../config/gameConfig.js';
 import { ensureFarmer, dirFrom, FARMER_ORIGIN_Y, FarmerHair } from '../render/farmer.js';
 import { PLAYER_DISPLAY } from '../config/art.js';
@@ -8,7 +9,7 @@ export class RemotePlayer {
     this.scene = scene; this.mp = mp; this.key = ensureFarmer(scene, mp.color); this.anim = null; this.wasDead = false; this.dir = mp.face ? 'left' : 'right';
     this.shadow = scene.add.image(mp.x * TS, mp.y * TS, 'fx_shadow').setDisplaySize(26, 11).setAlpha(0.55);
     this.sprite = scene.add.sprite(mp.x * TS, mp.y * TS, this.key, 'down_1').setOrigin(0.5, FARMER_ORIGIN_Y).setScale(PLAYER_DISPLAY.scale);
-    this.label = scene.add.text(0, 0, mp.name, { fontFamily: 'sans-serif', fontSize: '11px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 1).setResolution(2).setDepth(1e7);
+    this.label = scene.add.text(0, 0, mp.name, { fontFamily: FONT, fontSize: '11px', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 1).setResolution(2).setDepth(1e7);
     this.aura = scene.add.ellipse(0, 0, 38, 46, 0xffe066, 0.28).setStrokeStyle(2, 0xffe066, 0.9).setVisible(false);
     this.hair = new FarmerHair(scene); this.play('idle');
   }

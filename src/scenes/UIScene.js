@@ -2,6 +2,7 @@ import { settings, VIEW_PRESETS, viewPresetOf } from '../config/settings.js';
 import Phaser from 'phaser';
 import { glassPanel } from '../ui/glass.js';
 import { PlayerHud } from '../ui/PlayerHud.js';
+import { DPR } from '../ui/dpr.js';
 import { WavePanel } from '../ui/WavePanel.js';
 import { MonsterPanel } from '../ui/MonsterPanel.js';
 import { computeActionRow } from '../ui/actionRow.js';
@@ -26,6 +27,7 @@ export class UIScene extends Phaser.Scene {
   init(data) { this.d = data; }
   create() {
     const game = this.d.game, { map } = this.d, pal = THEMES[map.theme].minimap, S = (o) => o.setScrollFactor(0);
+    this.cameras.main.setOrigin(0, 0).setZoom(DPR); // UI vẽ ở độ phân giải thật (DPR) nhưng bố cục vẫn theo pixel CSS: zoom camera = DPR, gốc ở góc trên trái
     this.smoothText(); createUiTextures(this); this.joystick = new Joystick(this); this.u = 1;
     for (const [n, c] of Object.entries(game.opts.icons || {})) if (!this.textures.exists('ui_icon_' + n)) this.textures.addCanvas('ui_icon_' + n, c); // icon vector đã rasterize (cùng bộ với DOM)
     this.smoothUi();
@@ -124,6 +126,7 @@ export class UIScene extends Phaser.Scene {
     } catch (e) { console.warn('Minimap: giữ bản màu phẳng', e); }
   }
   onMinimap(p) {
+    p = this.lp(p);
     if (!this.expanded) { this.expanded = true; this.layout(); return; }
     const s = this.mmSize, { map } = this.d, lx = (p.x - (this.mmX - s)) / s, ly = (p.y - this.mmY) / s;
     this.d.game.peekAt(Math.floor(lx * map.width), Math.floor(ly * map.height)); // chạm minimap = xem khu vực đó trên bản đồ lớn
@@ -137,8 +140,10 @@ export class UIScene extends Phaser.Scene {
   smoothUi() { for (const k of this.textures.getTextureKeys()) if (k.startsWith('ui_') || k === 'minimap_rich') this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR); }
   // Chữ UI sắc nét theo mật độ điểm ảnh thiết bị và nội suy tuyến tính thay vì NEAREST.
   smoothText() { const add = this.add.text.bind(this.add), res = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1)); this.add.text = (...a) => { const t = add(...a).setResolution(res); t.texture?.setFilter?.(Phaser.Textures.FilterMode.LINEAR); return t; }; }
+  view() { return { width: this.scale.width / DPR, height: this.scale.height / DPR }; } // kích thước KHUNG THEO PIXEL CSS (không nhân DPR)
+  lp(p) { return p.lg ? p : { x: p.x / DPR, y: p.y / DPR, id: p.id, lg: true }; } // chạm thô (pixel canvas) -> toạ độ UI (pixel CSS)
   layout() {
-    const { width, height } = this.scale, ins = safeInsets(), u = (this.u = Phaser.Math.Clamp(Math.min(width, height) / 420, 0.78, 1.25)), land = width > height;
+    const { width, height } = this.view(), ins = safeInsets(), u = (this.u = Phaser.Math.Clamp(Math.min(width, height) / 420, 0.78, 1.25)), land = width > height;
     this.mmSize = this.expanded ? Math.min(300, Math.floor(Math.min(width, height) * 0.72)) : Math.round((land ? 96 : 112) * u);
     const Z = this.mmSize; this.mmX = width - ins.right - 10; this.mmY = ins.top + 10;
     this.mmFrame.clear(); glassPanel(this.mmFrame, this.mmX - Z - 4, this.mmY - 4, Z + 8, Z + 8, 8, { body: 0x10180f, alpha: 0.82, gloss: 0.05 });
@@ -164,6 +169,7 @@ export class UIScene extends Phaser.Scene {
   onJoyTap(p) { this.scene.get('Game')?.onTap?.(p); }
   hitsButtons(p) { return this.isUiPointer(p, true); }
   isUiPointer(p, noJoy = false) {
+    p = this.lp(p);
     const inR = (x, y, w, h) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h, near = (b) => Math.hypot(p.x - b.hit.x, p.y - b.hit.y) <= b.hit.r + 8, S = this.mmSize;
     return (!noJoy && this.joystick.ownsPointer(p)) || inR(this.mmX - S, this.mmY, S, S) || near(this.btn) || near(this.setBtn) || near(this.camBtn) || near(this.spdBtn) || (this.dashUp.parts[0].visible && near(this.dashUp)) || inR(this.goldRect.x, this.goldRect.y, this.goldRect.w, this.goldRect.h) || Object.values(this.sk).some(near)
       || this.waveP.hits(p) || this.monP.hits(p) || (this.buildOpen && inR(this.menuX - this.MW / 2, this.menuY - this.MH / 2, this.MW, this.MH)) || [this.mmBack, this.mmShrink].some((b) => b.visible && b.getBounds().contains(p.x, p.y));
@@ -210,7 +216,7 @@ export class UIScene extends Phaser.Scene {
     // HUD: icon vector + số (nền trong suốt, chữ có viền)
     this.hud.update(ms / 1000, { hp: player.hp, maxHp: player.maxHp, gold: game.economy.gold, wave: dir.wave, total, active: world.active, dead: player.dead, info: diff.name });
     // bảng đếm ngược đợt kế + thả sớm (đặt ngay dưới HUD nhân vật); bảng quái dưới minimap (ẩn khi minimap phóng to)
-    { const { width, height } = this.scale, ins = safeInsets(), hudW = this.mmX - this.mmSize - 8 - 17 * this.u * 2 - 16 - this.hx, ww = Math.round(Phaser.Math.Clamp(hudW, 150, 210));
+    { const { width, height } = this.view(), ins = safeInsets(), hudW = this.mmX - this.mmSize - 8 - 17 * this.u * 2 - 16 - this.hx, ww = Math.round(Phaser.Math.Clamp(hudW, 150, 210));
       const sup = game.supportsEarlyWave === true && typeof dir.canCallEarly === 'function', full = dir.countdownFull?.() ?? WAVE_SETTINGS.interval, more = dir.wave < total, early = sup && dir.canCallEarly();
       this.waveP.layout(this.hx, Math.round(this.hud.bottom || this.hy + 60), ww);
       this.waveP.update(ms / 1000, { show: more && Number.isFinite(dir.countdown) && !player.dead, wave: nextWave, remaining: dir.countdown, full, count: ns ? ns.count + (ns.plan?.boss ? 1 : 0) : 0, boss: !!(ns && (ns.boss || ns.plan?.boss)), bonus: early ? dir.earlyBonus() : 0, canCall: early && !game.pause.frozen, supportsCall: sup });

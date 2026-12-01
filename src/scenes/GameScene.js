@@ -34,6 +34,7 @@ import { WallRenderer } from '../systems/WallRenderer.js';
 import { TOWER_DISPLAY, WALL_DISPLAY } from '../config/art.js';
 import { Effects } from '../systems/Effects.js';
 import { Panels } from '../ui/panels.js';
+import { DPR } from '../ui/dpr.js';
 import { mulberry32 } from '../core/rng.js';
 const TS = GAME_CONFIG.tileSize, PAN_SLOP = 12; // px kéo tối thiểu để tính là kéo (không phải chạm)
 const KIND_COLOR = { arrow: 0xe8e4d8, ice: 0x8fd0ff, fire: 0xff8a2a };
@@ -133,7 +134,7 @@ export class GameScene extends Phaser.Scene {
     this.kv = new Phaser.Math.Vector2();
   }
   // Tầm nhìn: số ô thấy được theo cạnh NGẮN của màn hình (Gần 9 = như cũ). Cùng công thức cho dọc/ngang/mọi tỷ lệ -> không nhảy khung.
-  fitZoom() { this.cameras.main.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width, this.scale.height) / (settings.data.display.view * TS), 0.3, 3)); }
+  fitZoom() { this.cameras.main.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width, this.scale.height) / (settings.data.display.view * TS), 0.3, 3 * DPR)); } // trần zoom nhân DPR: canvas có DPR× điểm ảnh nên cùng tầm nhìn cần zoom DPR× lớn hơn
   // --- kỹ năng, nâng tốc độ, xem bản đồ, tạm dừng, kết thúc ---
   useSkill(name) {
     if (this.state !== 'playing' || this.pause.frozen || this.player.dead) return;
@@ -168,7 +169,14 @@ export class GameScene extends Phaser.Scene {
     audio.play('footstep', { pitch: foot ? 1.07 : 0.93 }); this.fx.dust(pl.x * TS, pl.y * TS, pl.vx / sp, pl.vy / sp, perf.p.dust);
   }
   // --- nhập xu (mở khóa bằng 5 lần chạm vào ô tổng xu): đặt đúng số xu, không đụng thống kê "vàng kiếm được" ---
-  openCoinDialog() { if (this.state !== 'playing' || !this.opts.coinDialog) return; this.pause.set('coin', true); this.opts.coinDialog(this.economy.gold, (v) => { this.pause.set('coin', false); if (v !== null) { this.economy.set(v); this.fx.float(this.player.x * TS, this.player.y * TS - 40, '🪙 ' + this.economy.gold, '#ffd24a'); audio.play('coin'); } }); }
+  openCoinDialog() {
+    if (this.state !== 'playing' || !this.opts.coinDialog) return; this.pause.set('coin', true);
+    this.opts.coinDialog(this.economy.gold, (v, god) => {
+      this.pause.set('coin', false); if (v === null) return;
+      if (typeof v === 'number') { this.economy.set(v); this.fx.float(this.player.x * TS, this.player.y * TS - 40, '🪙 ' + this.economy.gold, '#ffd24a'); audio.play('coin'); }
+      if (typeof god === 'boolean' && god !== this.player.god) { this.player.god = god; this.panels.toast(god ? 'Bất tử: BẬT – quái không làm bạn mất máu.' : 'Bất tử: TẮT', 'ok'); audio.play(god ? 'skill_invincible' : 'click'); }
+    }, this.player.god === true);
+  }
   upgradeSpeed() {
     if (this.state !== 'playing' || this.player.dead) return; const lv = this.player.speedLevel;
     if (lv >= SPEED_UPGRADE.maxLevel) return this.panels.toast('Tốc độ chạy đã tối đa.');
@@ -207,7 +215,7 @@ export class GameScene extends Phaser.Scene {
     this.select(null); this.disarmWall(); this.placing = { id: pointer.id, key: '', tile: null, res: null, kind }; this.updateGhost(pointer);
   }
   updateGhost(p) {
-    const cam = this.cameras.main, F = ECON.footprint[this.placing.kind], w = p.positionToCamera(cam), tx = Math.round(w.x / TS) - F / 2, ty = Math.round((w.y - 56 / cam.zoom) / TS) - F / 2; // (tx,ty) = ô TRÊN-TRÁI của khối F x F, tâm khối nằm tại điểm chạm
+    const cam = this.cameras.main, F = ECON.footprint[this.placing.kind], w = p.positionToCamera(cam), tx = Math.round(w.x / TS) - F / 2, ty = Math.round((w.y - 56 * DPR / cam.zoom) / TS) - F / 2; // (tx,ty) = ô TRÊN-TRÁI của khối F x F, tâm khối nằm tại điểm chạm
     const key = [tx, ty, this.grid.version, Math.floor(this.player.x), Math.floor(this.player.y)].join(',');
     if (key === this.placing.key) return; this.placing.key = key; this.placing.tile = { x: tx, y: ty };
     const wall = this.placing.kind === 'wall', r = this.ts.checkPlacement(tx, ty, [this.player], { ignoreGold: true, kind: wall ? 'wall' : 'tower' }), col = r.ok ? 0x7dff7d : 0xff6b6b; this.placing.res = r;
@@ -231,7 +239,7 @@ export class GameScene extends Phaser.Scene {
   }
   panMove(p) {
     const a = this.pan; if (!a || a.id !== p.id) return; const cam = this.cameras.main;
-    if (!a.drag) { if (Math.hypot(p.x - a.x, p.y - a.y) < PAN_SLOP) return; a.drag = true; this.peeking = true; cam.stopFollow(); if (cam.panEffect?.isRunning) cam.panEffect.reset(); this.select(null); this.disarmWall(); }
+    if (!a.drag) { if (Math.hypot(p.x - a.x, p.y - a.y) < PAN_SLOP * DPR) return; a.drag = true; this.peeking = true; cam.stopFollow(); if (cam.panEffect?.isRunning) cam.panEffect.reset(); this.select(null); this.disarmWall(); }
     const now = this.time.now, dtm = Math.max(1, now - a.t) / 1000, z = cam.zoom; cam.scrollX = a.sx - (p.x - a.x) / z; cam.scrollY = a.sy - (p.y - a.y) / z;
     a.vx = a.vx * 0.6 + ((a.px - p.x) / z / dtm) * 0.4; a.vy = a.vy * 0.6 + ((a.py - p.y) / z / dtm) * 0.4; a.t = now; a.px = p.x; a.py = p.y;
   }

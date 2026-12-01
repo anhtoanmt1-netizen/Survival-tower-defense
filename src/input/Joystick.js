@@ -19,7 +19,7 @@ export class Joystick {
     this.layout();
   }
   layout(u = 1) {
-    this.u = u; const { width, height } = this.scene.scale, ins = safeInsets(); this.R = 58 * u;
+    this.u = u; const { width, height } = this.scene.view(), ins = safeInsets(); this.R = 58 * u;
     this.rx = ins.left + 28 + this.R; this.ry = height - ins.bottom - 28 - this.R; this.W = width; this.H = height; this.ins = ins;
     if (this.id === null) { this.cx = this.rx; this.cy = this.ry; } this.paint();
   }
@@ -29,8 +29,9 @@ export class Joystick {
   inFloatZone(p) { return this.floating() && p.x <= Math.max(this.W * 0.5, this.rx + this.R * 2) && p.y >= this.zoneTop(); }
   contains(p) { return Math.hypot(p.x - this.rx, p.y - this.ry) <= this.R * 1.8 || this.inFloatZone(p); }
   ownsPointer(p) { return this.id === p.id; }                                       // ngón này ĐANG điều khiển joystick (không tính cả vùng nổi → chạm xây/chọn tháp không bị chặn)
-  wants(p) { return this.id === null && this.contains(p) && !this.scene.hitsButtons?.(p); } // ngón vừa chạm vào vùng sẽ kích hoạt joystick
+  wants(p) { p = this.scene.lp(p); return this.id === null && this.contains(p) && !this.scene.hitsButtons?.(p); } // ngón vừa chạm vào vùng sẽ kích hoạt joystick
   down(p) {
+    p = this.scene.lp(p);
     if (this.id !== null || !this.contains(p) || this.scene.hitsButtons?.(p)) return;
     this.id = p.id; const nearRest = Math.hypot(p.x - this.rx, p.y - this.ry) <= this.R * 1.2;
     if (nearRest || !this.floating()) { this.cx = this.rx; this.cy = this.ry; } else { this.cx = p.x; this.cy = p.y; this.clampCenter(); }
@@ -38,7 +39,7 @@ export class Joystick {
     if (this.pending) { this.base.setAlpha(0); this.knob.setAlpha(0); return; }
     this.base.setAlpha(1); this.apply(p);
   }
-  move(p) { if (p.id !== this.id) return; if (this.pending) { if (Math.hypot(p.x - this.ox, p.y - this.oy) < TAP_SLOP) return; this.pending = false; this.base.setAlpha(1); } this.apply(p); }
+  move(p) { if (p.id !== this.id) return; p = this.scene.lp(p); if (this.pending) { if (Math.hypot(p.x - this.ox, p.y - this.oy) < TAP_SLOP) return; this.pending = false; this.base.setAlpha(1); } this.apply(p); }
   up(p) { if (p.id !== this.id) return; const tap = this.pending; this.pending = false; this.id = null; this.vec.set(0, 0); this.knob.clearTint(); if (tap) { this.cx = this.rx; this.cy = this.ry; } this.paint(); if (tap) this.scene.onJoyTap?.(p); }
   clampCenter() { const m = this.R * 1.05 + 6, i = this.ins; this.cx = Phaser.Math.Clamp(this.cx, i.left + m, Math.max(i.left + m, this.W * 0.55)); this.cy = Phaser.Math.Clamp(this.cy, this.zoneTop() + m * 0.5, this.H - i.bottom - m); }
   apply(p) {
