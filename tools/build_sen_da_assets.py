@@ -38,7 +38,7 @@ HUE_TO = {
     'i': [195, 190, 185, 198, 204, 208, 214, 214, 195, 195],     # xanh lá/hồng -> xanh băng
     'f': [2, 14, 38, 33, 29, 25, 20, 350, 355, 362],             # xanh lá -> cam lửa, hồng giữ đỏ
 }
-SAT_MUL = {'i': 0.95, 'f': 1.08}
+SAT_MUL = {'i': 1.0, 'f': 1.1}
 VAL_MUL = {'i': 1.04, 'f': 1.0}
 
 
@@ -65,6 +65,30 @@ def recolor(im, v):
         m = i == k; out[..., 0][m] = cr[m]; out[..., 1][m] = cg[m]; out[..., 2][m] = cb[m]
     res = np.concatenate([out, al], -1)
     return Image.fromarray((np.clip(res, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
+
+
+# ---- tăng sắc: tươi hơn, đậm nét hơn, có chiều sâu (giữ nguyên bảng màu/phong cách) ----
+GRADE = {   # vib: tăng bão hòa theo kiểu "vibrance" (màu nhạt được đẩy nhiều hơn màu đã đậm); sat: nhân bão hòa chung; con: độ cong chữ S (tương phản); deep: làm sâu vùng tối; keep: giữ nguyên vùng sáng/kem (mặt, vệt sáng)
+    'char': dict(vib=0.42, sat=1.10, con=0.34, deep=0.12, keep=0.55),
+    'fx': dict(vib=0.38, sat=1.14, con=0.26, deep=0.05, keep=0.85),
+}
+
+
+def grade(im, kind):
+    g = GRADE[kind]; a = np.asarray(im.convert('RGBA'), dtype=np.float32) / 255.0; rgb, al = a[..., :3], a[..., 3:]
+    mx, mn = rgb.max(-1), rgb.min(-1); d = mx - mn; s_ = np.where(mx > 1e-6, d / np.where(mx > 1e-6, mx, 1), 0)
+    hi = np.clip((mx - 0.86) / 0.14, 0, 1) * np.where(s_ < 0.35, 1.0, 0.0) * g['keep']          # vùng rất sáng + ít màu (kem/trắng/lõi chớp): ít bị đổi
+    k = 1 + g['vib'] * (1 - s_) * (1 - hi); s2 = np.clip(s_ * k * (1 + (g['sat'] - 1) * (1 - hi)), 0, 1)
+    v = mx; sm = v * v * (3 - 2 * v); v2 = v + (sm - v) * g['con'] * (1 - hi)                    # đường cong S quanh giữa
+    v2 = v2 * (1 - g['deep'] * (1 - v2) * (1 - hi))                                                # bóng sâu hơn một chút
+    v2 = np.clip(v2, 0, 1); ratio = np.where(mx > 1e-6, v2 / np.where(mx > 1e-6, mx, 1), 1)
+    # dựng lại RGB giữ hue: co/giãn quanh mx theo bão hòa mới
+    out = np.empty_like(rgb)
+    for c in range(3):
+        chroma = (mx - rgb[..., c])                                  # khoảng cách tới kênh sáng nhất
+        k2 = np.where(s_ > 1e-6, s2 / np.where(s_ > 1e-6, s_, 1), 1)
+        out[..., c] = (mx - chroma * k2) * ratio
+    return Image.fromarray((np.clip(np.concatenate([out, al], -1), 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
 
 
 def load(path):
@@ -102,12 +126,12 @@ def trim(im):
 
 
 class Atlas:
-    def __init__(self, name):
-        self.name = name; self.items = []   # (frame, image, src_size, trim_xy, pivot)
+    def __init__(self, name, kind):
+        self.name = name; self.kind = kind; self.items = []   # (frame, image, src_size, trim_xy, pivot)
 
     def add(self, frame, canvas_im, pivot_px, k):
         """canvas_im: ảnh canvas gốc. pivot_px: pivot (px gốc) hoặc None => giữa canvas."""
-        im = clean(scale(canvas_im, k)); sw, sh = im.size
+        im = clean(grade(scale(canvas_im, k), self.kind)); sw, sh = im.size
         px, py = ((pivot_px[0] * k, pivot_px[1] * k) if pivot_px else (sw / 2, sh / 2))
         t, bb = trim(im); self.items.append((frame, bleed(t), (sw, sh), (bb[0], bb[1]), (px / sw, py / sh)))
 
@@ -140,14 +164,14 @@ class Atlas:
 def build(src, out, preview=None):
     P = lambda *a: os.path.join(src, *a)
     # ---------- nhân vật ----------
-    ch = Atlas('sen_da'); cw, chh = load(P('character', 'idle', 'idle_01.png')).size
+    ch = Atlas('sen_da', 'char'); cw, chh = load(P('character', 'idle', 'idle_01.png')).size
     for g, (d, pre, names) in CHAR_GROUPS.items():
         for n, name in enumerate(names, 1): ch.add(name, load(P('character', d, f'{pre}{n}.png')), SRC_PIVOT, S_CHAR)
     for fn, name in zip(['jump_1', 'jump_2', 'jump_3', 'jump_4'], JUMP_FILES): ch.add(fn, load(P('character', 'jump', name + '.png')), SRC_PIVOT, S_CHAR)
     for fn, name in zip(EXPR_NAMES, EXPR_FILES): ch.add(fn, load(P('character', 'expression', name + '.png')), SRC_PIVOT, S_CHAR)
     sz, n, sheet_c = ch.save(out); print(f'sen_da: {n} khung, atlas {sz[0]}x{sz[1]}, canvas khung {round(cw*S_CHAR)}x{round(chh*S_CHAR)}, pivot {SRC_PIVOT[0]*S_CHAR:.1f},{SRC_PIVOT[1]*S_CHAR:.1f}')
     # ---------- hiệu ứng (3 biến thể màu) ----------
-    fx = Atlas('sen_fx')
+    fx = Atlas('sen_fx', 'fx')
     def centroid_head(im):  # tâm "hạt gai" = trọng tâm các pixel đặc (alpha cao) -> điểm neo của đạn
         a = np.asarray(im)[..., 3]; ys, xs = np.where(a > 235); return (float(xs.mean()), float(ys.mean()))
     for v in ('g', 'i', 'f'):

@@ -69,7 +69,8 @@ export function initSettingsPanel({ onToggle, onCopy, onPause, onMenu }) {
   // ---------- tab Hình ảnh ----------
   const gf = group('water', 'Hiệu ứng môi trường', 'Tắt để tiết kiệm pin; hình nền tĩnh vẫn được giữ.'); gf.append(
     toggle('water', 'Hiệu ứng nước', 'Gợn sóng và ánh phản chiếu trên sông, hồ, biển', () => settings.data.fx.water, (v) => settings.set({ fx: { water: v } })),
-    toggle('grass', 'Hiệu ứng cỏ', 'Cỏ lay theo gió, nghiêng khi nhân vật bước qua', () => settings.data.fx.grass, (v) => settings.set({ fx: { grass: v } })));
+    toggle('grass', 'Hiệu ứng cỏ', 'Cỏ lay theo gió, nghiêng khi nhân vật bước qua', () => settings.data.fx.grass, (v) => settings.set({ fx: { grass: v } })),
+    toggle('chat', 'Lời thoại Sen Đá', 'Các cây sen đá trò chuyện, trêu quái bằng bong bóng chữ nhỏ', () => settings.data.fx.chat, (v) => settings.set({ fx: { chat: v } })));
   const gg = group('palette', 'Màu sắc bản đồ', 'Chỉ ảnh hưởng cảnh quan, không đổi giao diện/nhân vật. Giữ thanh kéo để nhìn bản đồ.'), G = VISUAL.grade, pc = (v) => Math.round(v * 100);
   const gset = (k) => (v) => settings.set({ grade: { [k]: v } }), reset = el('button', 'btn', '<span data-icon="refresh"></span>Khôi phục mặc định'); reset.type = 'button'; reset.onclick = () => { settings.set({ grade: { ...GRADE_DEFAULT } }); audio.play('close'); };
   gg.append(slider('sun', 'Độ sáng', G.brightness.min, G.brightness.max, 0.01, () => settings.data.grade.brightness, gset('brightness'), (v) => (v > 0 ? '+' : '') + pc(v) + '%', { peek: true }),

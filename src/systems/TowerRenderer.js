@@ -6,7 +6,10 @@ import { FONT } from '../config/ui.js';
 import { FX } from '../config/fx.js';
 import { VISUAL } from '../config/visual.js';
 import { SenBrain, STAGE_FX, ORBIT_FRAMES, variantOf, projFrame } from '../render/senAnim.js';
+import { SenChat, PERSONA_COLOR } from '../render/senChat.js';
+import { settings } from '../config/settings.js';
 import { SpriteFx } from './SpriteFx.js';
+import { ChatBubbles } from './ChatBubbles.js';
 import { perf } from './Perf.js';
 import { audio } from './Audio.js';
 import Phaser from 'phaser';
@@ -21,7 +24,7 @@ const MUZZLE_EASE = 0.16;                           // giây: gai từ MIỆNG S
 export class TowerRenderer {
   constructor(scene, sys, fx) {
     this.scene = scene; this.sys = sys; this.fx = fx; this.views = new Map(); this.arrows = []; this.glows = []; this.t = 0; this.win = false; this.lose = false;
-    this.sfx = new SpriteFx(scene); this.ctx = {};
+    this.sfx = new SpriteFx(scene); this.ctx = {}; this.chat = new SenChat({ maxLive: 3 }); this.bubbles = new ChatBubbles(scene, 5); this.snap = { towers: [], active: 0 };
     this.barG = scene.add.graphics().setDepth(9e5); this.rangeG = scene.add.graphics().setDepth(5e5);
   }
   // ---------- gai bay ----------
@@ -65,11 +68,12 @@ export class TowerRenderer {
   evolve(t) { const v = this.views.get(t.id); if (v) { v.brain.evolve(); v.evolving = true; } }
   cheer(t) { const v = this.views.get(t.id); if (!v) return; v.brain.cheer(); audio.play('sen_cheer'); this.sparkles(v, 5); }
   hurt(t) { const v = this.views.get(t.id); if (v) v.brain.hurt(); }
-  celebrate(won) { this.win = !!won; this.lose = !won; }
+  celebrate(won) { this.win = !!won; this.lose = !won; this.chat.notify(won ? 'win' : 'lose'); }
+  onKill(m) { if (m.cfg?.boss) this.chat.notify('boss'); }   // hạ Boss: vài cây reo lên
   scan(v, t) {
-    const F = ECON.footprint.tower, cx = t.x + F / 2, cy = t.y + F / 2; let best = null, bd = t.stats.range;
-    for (const m of this.sys.world.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - cx, m.y - cy); if (d <= bd) { bd = d; best = m; } }
-    v.tgt = !!best; if (best) { v.ang = Math.atan2(best.y - cy, best.x - cx); const c = Math.cos(v.ang); if (Math.abs(c) > 0.2) v.face = c >= 0 ? 1 : -1; }
+    const F = ECON.footprint.tower, cx = t.x + F / 2, cy = t.y + F / 2; let best = null, bd = t.stats.range, big = false;
+    for (const m of this.sys.world.monsters) { if (m.dying) continue; const d = Math.hypot(m.x - cx, m.y - cy); if (d <= t.stats.range) { if (m.cfg.boss || m.cfg.scale >= 1.25 || m.maxHp >= 250) big = true; if (d <= bd) { bd = d; best = m; } } }
+    v.bigNear = big; v.dist = best ? bd : Infinity; v.tgt = !!best; if (best) { v.ang = Math.atan2(best.y - cy, best.x - cx); const c = Math.cos(v.ang); if (Math.abs(c) > 0.2) v.face = c >= 0 ? 1 : -1; }
   }
   dominant(t) { if (!t.picks.length) return null; const c = {}; for (const b of t.picks) c[b] = (c[b] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
   // ---------- hiệu ứng theo sự kiện ----------
@@ -114,7 +118,7 @@ export class TowerRenderer {
   // ---------- mỗi khung ----------
   sync(dt, selected, real = dt) {
     this.t += real; const sys = this.sys, g = this.barG, alive = new Set(), now = this.t, ctx = this.ctx; g.clear(); this.sfx.update(real);
-    const cam = this.scene.cameras.main.worldView;
+    const cam = this.scene.cameras.main.worldView, towers = this.snap.towers; towers.length = 0;
     for (const t of sys.towers) {
       alive.add(t.id); const v = this.views.get(t.id) || this.create(t), building = t.state === 'building', p = building ? 1 - t.buildT / ECON.buildTime : 1;
       if (v.stage !== t.stage || v.kind !== t.stats.kind) this.restyle(v, t);
@@ -125,7 +129,8 @@ export class TowerRenderer {
       const top = this.dominant(t); v.col = top ? hexOf(BRANCHES[top].color) : NONE; v.lv = t.level; t.flash = Math.max(0, f - dt * 7); v.fl = t.flash;
       const o = v.brain.update(ctx); this.events(v, o);
       const on = v.x > cam.left - 60 && v.x < cam.right + 60 && v.gy > cam.top - 30 && v.gy - v.h < cam.bottom + 60;
-      this.draw(v, o, real, now, on, t.pending > 0);
+      this.draw(v, o, real, now, on, t.pending > 0); v.on = on; v.lift = o.lift;
+      const sn = v.snap || (v.snap = {}); sn.id = t.id; sn.x = t.x + 1; sn.y = t.y + 1; sn.tgt = v.tgt; sn.d = v.dist ?? Infinity; sn.bigNear = !!v.bigNear; sn.kills = t.kills || 0; sn.onScreen = on && !building; sn.mood = o.mood; towers.push(sn);
       if (building) { const by = v.gy - v.h - 8; g.fillStyle(0x000000, 0.65).fillRect(v.x - 22, by, 44, 6); g.fillStyle(0xffd24a, 1).fillRect(v.x - 21, by + 1, 42 * Math.max(0, p), 4); v.puffT = (v.puffT ?? 0) - real; if (v.puffT <= 0) { v.puffT = 0.25; this.fx.puff(v.x + rnd(-14, 14), v.gy, 0xb89a6a, 2, 28, 0.4); } }
     }
     for (const [id, v] of this.views) {   // tháp bị bán: gục xuống rồi tan (không biến mất đột ngột)
@@ -134,6 +139,7 @@ export class TowerRenderer {
       ctx.dt = real; ctx.sdt = 0; ctx.building = false; ctx.shot = false; ctx.target = false; ctx.dbf = null; const o = v.brain.update(ctx); this.events(v, o); this.draw(v, o, real, now, true, false);
       if (v.brain.dead) { this.destroyView(v); this.views.delete(id); }
     }
+    this.talk(real, sys.world.active);
     for (const p of sys.projectiles) {
       const s = p.view || (p.view = this.acquireArrow(p)); let x = p.x * TS, y = p.y * TS;
       const e = 1 - Math.pow(1 - Math.min(1, p.age / MUZZLE_EASE), 2); x += (p.mx || 0) * (1 - e); y += (p.my || 0) * (1 - e);
@@ -147,6 +153,17 @@ export class TowerRenderer {
     this.rangeG.clear();
     if (selected && sys.towers.includes(selected)) { const F = ECON.footprint.tower; this.rangeG.lineStyle(2, 0xffffff, 0.5).strokeCircle((selected.x + F / 2) * TS, (selected.y + F / 2) * TS, selected.stats.range * TS); this.rangeG.fillStyle(0xffffff, 0.06).fillCircle((selected.x + F / 2) * TS, (selected.y + F / 2) * TS, selected.stats.range * TS); }
   }
+  // Hội thoại: SenChat quyết định ai nói gì, ChatBubbles vẽ. Tắt bằng cài đặt (fx.chat) hoặc khi thu nhỏ quá (chữ không đọc được); chế độ tiết kiệm nói ít bong bóng hơn.
+  talk(real, active) {
+    const on = settings.data.fx.chat !== false && this.scene.cameras.main.zoom >= 0.5, live = perf.mode === 'saver' ? 2 : perf.mode === 'high' ? 4 : 3;
+    this.chat.enabled = on; this.chat.maxLive = live; this.bubbles.cap = live + 1; this.snap.active = active;
+    if (!on) { if (this.bubbles.live.length) { this.bubbles.clear(); this.chat.live.length = 0; this.chat.pending.length = 0; } return; }
+    for (const m of this.chat.update(real, this.snap)) {
+      const v = this.views.get(m.id); if (!v || v.dying) continue; const x = v.x, y = v.gy - v.h - 18 - (v.lift || 0);
+      if (this.bubbles.crowded(x, y)) continue; this.bubbles.show(m.id, m.text, m.ttl, PERSONA_COLOR[this.chat.state(m.id).persona]);
+    }
+    this.bubbles.update(real, (id) => { const v = this.views.get(id); return v && !v.dying ? { x: v.x, y: v.gy - v.h - 18 - (v.lift || 0), on: v.on } : null; });
+  }
   extras(v, on) { if (v.extrasOn === on) return; v.extrasOn = on; if (!on) { v.wind.setVisible(false); v.moon.setVisible(false); v.twinkle.setVisible(false); for (const o of v.orbs) o.s.setVisible(false); } }
   // Đặt thân + lớp hiệu ứng theo pose của SenBrain
   draw(v, o, real, now, on, pending) {
@@ -154,7 +171,7 @@ export class TowerRenderer {
     if (o.frame !== v.fname) { v.fname = o.frame; b.setFrame(o.frame); }
     const br = o.breathe ? 1 + 0.028 * Math.sin(ph) : 1, brx = o.breathe ? 1 - 0.014 * Math.sin(ph) : 1, rec = o.recoil * 2.6, trem = o.mood === 'alert' ? Math.sin(now * 46 + v.ph) * 0.45 : 0;
     const lean = o.phase === 'windup' ? -0.05 * o.u : o.recoil * 0.06;
-    b.setScale(k * o.grow * o.sx * brx, k * o.grow * o.sy * br).setFlipX(v.face < 0).setPosition(v.x - v.face * rec + trem, v.gy - o.lift).setRotation(v.face * lean).setAlpha(o.alpha);
+    b.setScale(k * o.grow * o.sx * brx, k * o.grow * o.sy * br).setFlipX(v.face < 0).setPosition(v.x - v.face * rec + trem, v.gy - o.lift).setRotation(v.face * lean + o.sway).setAlpha(o.alpha);
     if (o.flash > 0.62) { b.setTintFill(0xffffff); v.tinted = true; } else if (o.flash > 0.12) { b.setTintFill(v.col); v.tinted = true; } else if (v.tinted) { b.clearTint(); v.tinted = false; }
     const lift = Math.min(1, o.lift / 40); v.shadow.setDisplaySize(v.sw * (1 - 0.3 * lift) * (0.7 + 0.3 * o.grow), v.sh * (1 - 0.3 * lift)).setAlpha(v.sa * (1 - 0.5 * lift) * o.alpha);
     if (v.dying) return;
@@ -178,5 +195,5 @@ export class TowerRenderer {
     }
   }
   destroyView(v) { for (const k of ['shadow', 'pool', 'wind', 'moon', 'body', 'swirl', 'crown', 'twinkle', 'label']) v[k].destroy(); for (const o of v.orbs) o.s.destroy(); }
-  destroy() { for (const v of this.views.values()) this.destroyView(v); this.views.clear(); this.sfx.destroy(); }
+  destroy() { for (const v of this.views.values()) this.destroyView(v); this.views.clear(); this.sfx.destroy(); this.bubbles.destroy(); }
 }

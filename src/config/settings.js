@@ -18,7 +18,7 @@ export const DEFAULTS = {
   haptics: { enabled: true },                                    // rung khi nhân vật mất máu
   display: { orientation: 'portrait', ratio: 'full', view: VIEW_PRESETS.near },
   gameplay: { autoPause: true },                    // tự tạm dừng khi mở bảng nâng cấp tháp / chọn nhánh kỹ năng
-  fx: { water: true, grass: true },                 // hiệu ứng nước / cỏ (tắt = giữ hình tĩnh)
+  fx: { water: true, grass: true, chat: true },                 // hiệu ứng nước / cỏ (tắt = giữ hình tĩnh)
   grade: { ...GRADE_DEFAULT },                      // chỉnh màu cảnh quan
 };
 const merge = (d, s) => { const o = { ...d }; for (const k of Object.keys(d)) { const v = s?.[k]; o[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? merge(d[k], v) : v ?? d[k]; } return o; };
@@ -35,7 +35,7 @@ function sanitize(o) {
   if (!['portrait', 'landscape', 'auto'].includes(o.display.orientation)) o.display.orientation = DEFAULTS.display.orientation;
   if (!(o.display.ratio in RATIOS)) o.display.ratio = 'full';
   o.display.view = clamp(+o.display.view || VIEW_PRESETS.near, VIEW_RANGE.min, VIEW_RANGE.max);
-  o.gameplay.autoPause = !!o.gameplay.autoPause; o.fx.water = !!o.fx.water; o.fx.grass = !!o.fx.grass; Object.assign(o.grade, clampGrade(o.grade));
+  o.gameplay.autoPause = !!o.gameplay.autoPause; o.fx.water = !!o.fx.water; o.fx.grass = !!o.fx.grass; o.fx.chat = o.fx.chat !== false; Object.assign(o.grade, clampGrade(o.grade));
   o.cleared = sanitizeCleared(o.cleared);
   if (!DIFFICULTIES[o.difficulty] || !isUnlocked(o.difficulty, o.cleared)) o.difficulty = DEFAULT_DIFFICULTY; // không thể giữ cấp đang khóa
   if (![100, 150, 200].includes(+o.mapSize)) o.mapSize = 100; o.mapSize = +o.mapSize; if (o.mapTheme !== 'random' && !TERRAIN_THEME_CODES.includes(o.mapTheme)) o.mapTheme = 'random';

@@ -39,7 +39,7 @@ import { DPR } from '../ui/dpr.js';
 import { loading } from '../ui/loading.js';
 import { mulberry32 } from '../core/rng.js';
 const TS = GAME_CONFIG.tileSize, PAN_SLOP = 12; // px kéo tối thiểu để tính là kéo (không phải chạm)
-const KIND_COLOR = { arrow: 0xe8e4d8, ice: 0x8fd0ff, fire: 0xff8a2a };
+const KIND_COLOR = { arrow: 0xc8f55c, ice: 0x74ccff, fire: 0xff7a1c };
 export class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
   init(data) { this.opts = data; }
@@ -53,7 +53,7 @@ export class GameScene extends Phaser.Scene {
     this.world = new MonsterWorld(this.grid, {
       onFree: (m) => this.renderer.release(m),
       onSpawn: () => audio.play('slime_spawn'),
-      onKill: (m) => { this.economy.add(m.reward); this.fx.float(m.x * TS, m.y * TS - 26, '+' + m.reward); this.fx.puff(m.x * TS, m.y * TS - 8, 0xffffff, 8, 50, 0.4); audio.play('slime_die', { pitch: 1.5 - m.cfg.scale * 0.5 }); audio.play('coin'); },
+      onKill: (m) => { this.towerView?.onKill(m); this.economy.add(m.reward); this.fx.float(m.x * TS, m.y * TS - 26, '+' + m.reward); this.fx.puff(m.x * TS, m.y * TS - 8, 0xffffff, 8, 50, 0.4); audio.play('slime_die', { pitch: 1.5 - m.cfg.scale * 0.5 }); audio.play('coin'); },
       onCast: (m, def, a) => { if (a.r) this.fx.ring(a.x * TS, a.y * TS, 0xff5a3a, 6, a.r * TS, def.cast || 0.6); },
       onPhase: (m, ph, first) => { if (first) return; this.fx.ring(m.x * TS, m.y * TS - 10, 0xffffff, 10, 120, 0.7); this.fx.glow(m.x * TS, m.y * TS - 14, 0xffe9a0, 140, 0.6); this.cameras.main.shake(180, 0.004); this.panels?.toast(`${m.cfg.name}: giai đoạn mới!`, 'ok'); },
       onReaction: (m, name) => { this.fx.puff(m.x * TS, m.y * TS - 12, 0xffffff, 6, 50, 0.4); },

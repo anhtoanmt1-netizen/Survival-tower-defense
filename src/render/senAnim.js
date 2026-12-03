@@ -60,6 +60,10 @@ export function sampleTimeline(name, t) {
 export const SLEEP_AFTER = 16;           // giây không có quái trong tầm -> ngủ gật (zZ)
 export const RELAX = { every: [7, 12], len: 1.15 };  // thi thoảng nhắm mắt thư giãn (calm) khi rảnh
 export const HURT_LEN = 0.42, CHEER_LEN = 1.0;
+// Đung đưa tự nhiên: hai sóng chậm chồng nhau + thỉnh thoảng "ngó" sang trái/phải một nhịp mềm. CHỈ xoay thân quanh gốc (rad) — không đổi vị trí/tầm/vùng đánh.
+// Biên độ theo trạng thái: đứng chơi lắc nhiều, đang canh chừng ít, đang đánh/nhảy/bị đánh/gục thì tắt (đã có chuyển động riêng).
+export const SWAY = { base: 0.026, slow: 0.012, kick: [0.03, 0.065], kickLen: 1.1, kickEvery: [4, 10], max: 0.12,
+  amp: { idle: 1, calm: 0.8, sleepy: 0.5, alert: 0.35, sad: 0.6, dizzy: 0.5, cheer: 0.25, victory: 0.2 } };
 export const DIE = { len: 1.0, frames: [0.25, 0.5], fadeFrom: 0.62 };
 
 // Bảng hiệu ứng theo HÌNH TIẾN HÓA (0..5). orbit: số lá/tia sáng bay quanh; wind: vòng gió xoay sau lưng; moon: vầng trăng; twinkle: lấp lánh trên đỉnh.
@@ -81,7 +85,8 @@ export class SenBrain {
     this.rs = (seed >>> 0) || 1; this.clock = 0; this.phase = this.rand() * 6.28; this.mode = 'idle';
     this.tl = null; this.tlT = 0; this.tlIdx = -1; this.then = null; this.atk = null; this.cheerT = 0; this.hurtT = 0; this.hadDbf = false;
     this.sinceTarget = 0; this.relaxIn = this.nextRelax(); this.relaxT = 0; this.alertT = 0; this.wasSleepy = false; this.dieT = 0; this.dead = false; this.dieStarted = false;
-    this.pose = { frame: 'idle_1', lift: 0, sx: 1, sy: 1, grow: 1, alpha: 1, flash: 0, recoil: 0, phase: null, u: 0, mood: 'idle', breathe: false, ev: [] };
+    this.swW = 0.9 + this.rand() * 0.7; this.swPh = this.rand() * 6.28; this.swAmp = 0; this.kickIn = SWAY.kickEvery[0] * this.rand(); this.kickT = 0; this.kickDir = 1; this.kickA = 0.04;
+    this.pose = { frame: 'idle_1', sway: 0, lift: 0, sx: 1, sy: 1, grow: 1, alpha: 1, flash: 0, recoil: 0, phase: null, u: 0, mood: 'idle', breathe: false, ev: [] };
   }
   rand() { this.rs = (Math.imul(this.rs, 1664525) + 1013904223) >>> 0; return this.rs / 4294967296; }
   nextRelax() { const [a, b] = RELAX.every; return a + this.rand() * (b - a); }
@@ -90,7 +95,16 @@ export class SenBrain {
   cheer(sec = CHEER_LEN) { if (this.mode !== 'die') this.cheerT = Math.max(this.cheerT, sec); }
   hurt() { if (this.mode !== 'die' && !this.tl) { this.hurtT = HURT_LEN; this.atk = null; } }
   die() { if (this.mode !== 'die') { this.mode = 'die'; this.dieT = 0; this.tl = null; this.atk = null; this.cheerT = 0; this.hurtT = 0; this.dieStarted = false; } }
-  update(c) {
+  // Một nhịp đung đưa: trả về góc xoay (rad), mượt theo thời gian, biên độ chuyển dần giữa các trạng thái (không giật)
+  swayStep(dt, mood) {
+    const target = SWAY.amp[mood] ?? 0; this.swAmp += (target - this.swAmp) * Math.min(1, dt * 6);
+    this.kickIn -= dt; if (this.kickIn <= 0 && this.swAmp > 0.3 && !this.kickT) { this.kickT = SWAY.kickLen; this.kickDir = this.rand() < 0.5 ? -1 : 1; const [a, b] = SWAY.kick; this.kickA = a + this.rand() * (b - a); const [e, f] = SWAY.kickEvery; this.kickIn = e + this.rand() * (f - e); }
+    let k = 0; if (this.kickT > 0) { this.kickT = Math.max(0, this.kickT - dt); k = this.kickDir * this.kickA * Math.sin(Math.PI * (1 - this.kickT / SWAY.kickLen)); }
+    this.swT = (this.swT || 0) + dt * (mood === 'sleepy' ? 0.55 : 1) * this.swW;   // cộng dồn pha (đổi tốc độ không làm nhảy góc)
+    return Math.max(-SWAY.max, Math.min(SWAY.max, this.swAmp * (SWAY.base * Math.sin(this.swT + this.swPh) + SWAY.slow * Math.sin(this.swT * 0.43 + this.swPh * 1.7) + k)));
+  }
+  update(c) { const o = this.step(c); o.sway = this.swayStep(c.dt || 0, o.mood); return o; }
+  step(c) {
     const o = this.pose, dt = c.dt || 0, sdt = c.sdt ?? 0; o.ev.length = 0;
     o.lift = 0; o.sx = 1; o.sy = 1; o.grow = 1; o.alpha = 1; o.flash = 0; o.recoil = 0; o.phase = null; o.u = 0; o.breathe = false; o.mood = 'idle';
     this.clock += dt;

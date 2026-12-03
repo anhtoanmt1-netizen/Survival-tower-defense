@@ -43,7 +43,7 @@ test('chỉnh màu áp dụng khi ghép nền: đổi pixel, giữ độ đục,
 test('cài đặt mới: giá trị mặc định, chuẩn hóa dữ liệu hỏng, và LƯU/TẢI lại giữa các phiên', async () => {
   const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
   const A = (await import('../src/config/settings.js?s=1')).settings, d0 = A.data;
-  assert.equal(d0.gameplay.autoPause, true); assert.deepEqual(d0.fx, { water: true, grass: true }); assert.deepEqual(d0.grade, { ...GRADE_DEFAULT });
+  assert.equal(d0.gameplay.autoPause, true); assert.deepEqual(d0.fx, { water: true, grass: true, chat: true }); assert.deepEqual(d0.grade, { ...GRADE_DEFAULT });
   A.set({ gameplay: { autoPause: false }, fx: { water: false }, grade: { brightness: 0.12, contrast: 1.2, saturation: 0.8 } });
   A.set({ grade: { contrast: 99 } }); assert.equal(A.data.grade.contrast, VISUAL.grade.contrast.max, 'giá trị vượt giới hạn bị chặn');
   const B = (await import('../src/config/settings.js?s=2')).settings; // phiên mới đọc lại localStorage

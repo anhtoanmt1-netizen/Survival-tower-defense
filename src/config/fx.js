@@ -5,5 +5,5 @@ export const FX = {
   dmg: { maxNormal: 34, maxCrit: 14, life: 0.85, critLife: 1.1, size: 12, critSize: 21, rise: 26, critRise: 38 },
   flashMax: 14,                                                      // số ánh chớp nòng tối đa đồng thời
   leaves: { max: 22, perSecond: 5 },
-  kinds: { arrow: { color: 0xfff1c9, glow: 0xffe9b0 }, ice: { color: 0x8fd0ff, glow: 0x6fc4ff }, fire: { color: 0xff8a2a, glow: 0xffa040 } },
+  kinds: { arrow: { color: 0xd4ff6a, glow: 0xa6ee4a }, ice: { color: 0x74ccff, glow: 0x44b4ff }, fire: { color: 0xff7a1c, glow: 0xff9a30 } },   // tông tươi hơn, khớp màu gai Sen Đá (xanh chanh / băng / lửa)
 };
