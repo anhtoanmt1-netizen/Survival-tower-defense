@@ -31,7 +31,8 @@ import { Economy } from '../sim/economy.js';
 import { MonsterRenderer } from '../systems/MonsterRenderer.js';
 import { TowerRenderer } from '../systems/TowerRenderer.js';
 import { WallRenderer } from '../systems/WallRenderer.js';
-import { TOWER_DISPLAY, WALL_DISPLAY } from '../config/art.js';
+import { SEN, WALL_DISPLAY } from '../config/art.js';
+import { ANIMS } from '../render/senAnim.js';
 import { Effects } from '../systems/Effects.js';
 import { Panels } from '../ui/panels.js';
 import { DPR } from '../ui/dpr.js';
@@ -96,7 +97,8 @@ export class GameScene extends Phaser.Scene {
       onProjFree: (p) => this.towerView.releaseArrow(p),
       onHitFx: (p, m) => { // va chạm theo hệ: tên = bụi + tia lửa, băng = mảnh băng + vòng sương, lửa = than hồng + chớp; chí mạng = chớp lớn + sao
         const x = m.x * TS, y = m.y * TS - 8 * m.cfg.scale, F = FX.kinds[p.kind], big = p.crit;
-        this.fx.puff(x, y, KIND_COLOR[p.kind], big ? 9 : 4, p.kind === 'fire' ? 55 : 40, 0.3);
+        this.towerView.impact(p, m);   // chớp/mảnh vỡ/khói bằng khung hình Sen Đá (atlas sen_fx); phần hạt bên dưới chỉ bổ trợ
+        this.fx.puff(x, y, KIND_COLOR[p.kind], big ? 6 : 2, p.kind === 'fire' ? 55 : 40, 0.3);
         if (p.kind === 'ice') this.fx.spark(x, y, 0xbfeaff, big ? 6 : 3, 60, 0.35, 0.8); else if (p.kind === 'fire') this.fx.spark(x, y, 0xffc060, big ? 6 : 3, 55, 0.5, 0.7); else this.fx.spark(x, y, 0xfff1c9, big ? 5 : 2, 55, 0.25, 0.7);
         this.fx.glow(x, y, F.glow, big ? 56 : 30, 0.2, big ? 1 : 0.7);
         if (big) { this.fx.ring(x, y, 0xffd24a, 4, 26, 0.32); this.fx.spark(x, y, 0xffd24a, 6, 90, 0.5, 1.1); }
@@ -108,13 +110,13 @@ export class GameScene extends Phaser.Scene {
     this.selected = null; this.placing = null; this.pause = new PauseState(() => settings.data.gameplay.autoPause); this.refT = 0; this.state = 'playing'; this.playTime = 0; this.peeking = false; this.pan = null; this.flingX = this.flingY = 0;
     this.panels = new Panels({
       ts: this.ts, economy: this.economy, close: () => this.select(null), onModal: (open) => { this.pause.set('skill', open); },
-      upgrade: (t) => { const r = this.ts.upgrade(t); if (!r.ok) return this.panels.toast(r.message); audio.play('upgrade'); this.fx.ring(t.x * TS + TS, t.y * TS + TS, 0xffd24a, 6, 34, 0.4); this.fx.float(t.x * TS + TS, t.y * TS - 26, 'LV' + t.level, '#ffffff'); this.panels.refresh(); if (t.pending > 0) this.panels.showSkill(t); },
-      pick: (t, b) => { const r = this.ts.pickBranch(t, b); if (!r.ok) return this.panels.toast(r.message); this.panels.hideSkill(); audio.play('pick'); this.fx.ring(t.x * TS + TS, t.y * TS + TS, parseInt(BRANCHES[b].color.slice(1), 16), 6, 40, 0.5); this.panels.refresh(); },
-      reset: (t) => { const r = this.ts.resetPicks(t); if (!r.ok) this.panels.toast(r.message); this.panels.refresh(); },
+      upgrade: (t) => { const r = this.ts.upgrade(t); if (!r.ok) return this.panels.toast(r.message); audio.play('upgrade'); this.towerView.cheer(t); this.fx.ring(t.x * TS + TS, t.y * TS + TS, 0xffd24a, 6, 34, 0.4); this.fx.float(t.x * TS + TS, t.y * TS - 26, 'LV' + t.level, '#ffffff'); this.panels.refresh(); if (t.pending > 0) this.panels.showSkill(t); },
+      pick: (t, b) => { const r = this.ts.pickBranch(t, b); if (!r.ok) return this.panels.toast(r.message); this.panels.hideSkill(); audio.play('pick'); this.towerView.cheer(t); this.fx.ring(t.x * TS + TS, t.y * TS + TS, parseInt(BRANCHES[b].color.slice(1), 16), 6, 40, 0.5); this.panels.refresh(); },
+      reset: (t) => { const r = this.ts.resetPicks(t); if (!r.ok) this.panels.toast(r.message); else this.towerView.hurt(t); this.panels.refresh(); },
       sell: (t) => { const x = t.x * TS + TS, y = t.y * TS - 20; const r = this.ts.sell(t); if (r.ok) { this.fx.float(x, y, '+' + r.refund, '#ffd24a'); this.fx.puff(x, y + 16, 0xb89a6a, 10, 50, 0.4); this.select(null); } },
     });
     this.events.once('shutdown', () => this.panels.destroy()); this.events.once('destroy', () => this.panels.destroy());
-    this.ghost = this.add.sprite(0, 0, 'tower_0').setOrigin(0.5, 1).setAlpha(0.6).setVisible(false).setDepth(7e5); this.ghostG = this.add.graphics().setDepth(6.9e5);
+    this.ghost = this.add.sprite(0, 0, SEN.atlas, 'move_1').setOrigin(SEN.pivot[0], SEN.pivot[1]).setAlpha(0.7).setVisible(false).setDepth(7e5); this.ghostT = 0; this.ghostFace = 1; this.ghostX = 0; this.ghostG = this.add.graphics().setDepth(6.9e5);
     const cam = this.cameras.main; cam.setBounds(0, 0, map.width * TS, map.height * TS); cam.setBackgroundColor('#1b2a1b'); cam.roundPixels = true;
     cam.startFollow(this.player.sprite, true, 0.15, 0.15);
     this.scale.on('resize', this.fitZoom, this); this.fitZoom(); cam.centerOn(this.player.x * TS, this.player.y * TS);
@@ -209,7 +211,7 @@ export class GameScene extends Phaser.Scene {
     else if (d.wave >= WAVE_SETTINGS.totalWaves && d.queue.length === 0 && this.world.active === 0) this.finish(true);
   }
   finish(won) {
-    this.state = won ? 'won' : 'lost'; audio.stopMusic(0.6); setTimeout(() => audio.play(won ? 'win' : 'lose'), 500);
+    this.state = won ? 'won' : 'lost'; this.towerView.celebrate(won); audio.stopMusic(0.6); setTimeout(() => audio.play(won ? 'win' : 'lose'), 500);
     const stats = { won, wave: this.director.wave, difficulty: this.diff.id, kills: this.world.kills, gold: this.economy.earned - this.ts.stats.refunded, towers: this.ts.stats.built, damage: Math.round(this.world.damageDealt), time: Math.round(this.playTime), mapId: this.opts.mapId };
     this.time.delayedCall(won ? 600 : 1400, () => this.opts.onEnd?.(stats));
   }
@@ -226,11 +228,13 @@ export class GameScene extends Phaser.Scene {
     const key = [tx, ty, this.grid.version, Math.floor(this.player.x), Math.floor(this.player.y)].join(',');
     if (key === this.placing.key) return; this.placing.key = key; this.placing.tile = { x: tx, y: ty };
     const wall = this.placing.kind === 'wall', r = this.ts.checkPlacement(tx, ty, [this.player], { ignoreGold: true, kind: wall ? 'wall' : 'tower' }), col = r.ok ? 0x7dff7d : 0xff6b6b; this.placing.res = r;
-    this.ghost.setTexture(wall ? 'wall' : 'tower_0'); this.ghost.setScale((wall ? WALL_DISPLAY.width : TOWER_DISPLAY.widths[0]) / this.ghost.width);
-    this.ghost.setPosition((tx + F / 2) * TS, (ty + F) * TS + 2).setVisible(true).setTint(col);
+    if (wall) { if (this.ghost.texture.key !== 'wall') this.ghost.setTexture('wall').setOrigin(0.5, 1); this.ghost.setFlipX(false).setScale(WALL_DISPLAY.width / this.ghost.width).setPosition((tx + F / 2) * TS, (ty + F) * TS + 2); }
+    else { if (this.ghost.texture.key !== SEN.atlas) this.ghost.setTexture(SEN.atlas, 'move_1').setOrigin(SEN.pivot[0], SEN.pivot[1]); const gx = (tx + F / 2) * TS; if (Math.abs(gx - this.ghostX) > 1) this.ghostFace = gx > this.ghostX ? 1 : -1; this.ghostX = gx; this.ghost.setFlipX(this.ghostFace < 0).setScale(SEN.wpp * SEN.stageScale[0]).setPosition(gx, (ty + F) * TS - 4); } // Sen Đá chạy theo ngón tay (hoạt ảnh move, quay mặt theo hướng kéo)
+    this.ghost.setVisible(true).setTint(col);
     this.ghostG.clear().lineStyle(2, col, 0.9).strokeRect(tx * TS + 1, ty * TS + 1, F * TS - 2, F * TS - 2).fillStyle(col, 0.16).fillRect(tx * TS + 1, ty * TS + 1, F * TS - 2, F * TS - 2); // khối xây (2x2 ô) luôn hiện rõ
     if (!wall) this.ghostG.lineStyle(2, col, 0.7).strokeCircle((tx + F / 2) * TS, (ty + F / 2) * TS, TOWER_TYPES.archer.base.range * TS).fillStyle(col, 0.08).fillCircle((tx + F / 2) * TS, (ty + F / 2) * TS, TOWER_TYPES.archer.base.range * TS);
   }
+  animGhost(real) { if (!this.placing || !this.ghost.visible || this.ghost.texture.key !== SEN.atlas) return; this.ghostT += real; const a = ANIMS.move; this.ghost.setFrame(a.frames[Math.floor(this.ghostT * a.fps) % a.frames.length]); }
   endPlacement(p) {
     const pl = this.placing; if (!pl || p.id !== pl.id) return;
     this.placing = null; this.ghost.setVisible(false); this.ghostG.clear();
@@ -298,7 +302,7 @@ export class GameScene extends Phaser.Scene {
     this.ambDt += real; if (perf.due(0)) { const d = this.ambDt; this.ambDt = 0; this.objects.update(d, cam); this.ambient.update(d, this.fx.density * perf.p.leaf); this.water.update(d, cam, F2.water, this.fx.density * perf.p.water); } // cảnh quan thưa nhịp theo chế độ hiệu năng (dt cộng dồn => đúng tốc độ), vẫn sống động kể cả khi tạm dừng
     this.lotus.update(real, cam, F2.water); // hoa sen lay theo gió (cùng công tắc hiệu ứng nước)
     this.grass.update(real, cam, frozen ? null : this.player, F2.grass); // cỏ tự quản lý nhịp; chỉ nghiêng khi nhân vật đang chạy
-    const anim = frozen ? 0 : sim; this.fx.update(real); this.dashFx.update(real); this.renderer.sync(this.world.monsters, anim, cam); this.towerView.sync(anim, this.selected); this.wallView.sync(anim);
+    const anim = frozen ? 0 : sim; this.fx.update(real); this.dashFx.update(real); this.renderer.sync(this.world.monsters, anim, cam); this.towerView.sync(anim, this.selected, real); this.animGhost(real); this.wallView.sync(anim);
     this.musicT -= real; if (this.musicT <= 0 && this.state === 'playing') { this.musicT = 1; const hot = this.world.active > 22 || this.director.currentSpec?.boss && this.world.active > 6; audio.setMusic(hot ? 'battle' : 'calm'); }
     this.refT += real; if (this.refT > 0.4) { this.refT = 0; this.panels.refresh(); }
   }

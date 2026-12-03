@@ -8,12 +8,12 @@ const MIDI = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]], ROOTS = [33, 29, 36, 31];
 const ARP = [0, 2, 1, 2, 0, 1, 2, 1], LEAD = [0, -1, 2, -1, 1, -1, 2, 1];
 // minGap: giãn cách tối thiểu (ms) giữa hai lần phát cùng một âm -> nhiều tháp bắn cùng lúc không thành tiếng ồn.
-const GAP = { shoot_arrow: 55, shoot_ice: 55, shoot_fire: 55, hit: 45, crit: 60, slime_die: 50, slime_spawn: 140, slime_attack: 120, coin: 70, click: 30, warn: 200, footstep: 70, dash: 120 };
+const GAP = { sen_hop: 90, sen_land: 80, sen_cheer: 120, sen_hurt: 120, sen_die: 100, sen_wake: 200, shoot_arrow: 55, shoot_ice: 55, shoot_fire: 55, hit: 45, crit: 60, slime_die: 50, slime_spawn: 140, slime_attack: 120, coin: 70, click: 30, warn: 200, footstep: 70, dash: 120 };
 export const GROUPS = ['ambient', 'tower', 'monster', 'character'];
 // Mỗi hiệu ứng thuộc đúng MỘT nhóm. Âm giao diện (bấm, mở/đóng bảng) và tiếng báo đợt/thắng/thua thuộc ambient.
 export const SFX_GROUP = {
   click: 'ambient', open: 'ambient', close: 'ambient', error: 'ambient', warn: 'ambient', wave_start: 'ambient', wave_boss: 'ambient', win: 'ambient', lose: 'ambient',
-  sell: 'tower', build_start: 'tower', build_done: 'tower', upgrade: 'tower', evolve: 'tower', pick: 'tower', shoot_arrow: 'tower', shoot_ice: 'tower', shoot_fire: 'tower', hit: 'tower', crit: 'tower',
+  sell: 'tower', build_start: 'tower', build_done: 'tower', upgrade: 'tower', evolve: 'tower', pick: 'tower', sen_hop: 'tower', sen_land: 'tower', sen_cheer: 'tower', sen_hurt: 'tower', sen_die: 'tower', sen_wake: 'tower', shoot_arrow: 'tower', shoot_ice: 'tower', shoot_fire: 'tower', hit: 'tower', crit: 'tower',
   coin: 'monster', slime_die: 'monster', slime_spawn: 'monster', slime_attack: 'monster',
   footstep: 'character', dash: 'character', dash_ready: 'character', speed: 'character', player_hurt: 'character', player_die: 'character', skill_invincible: 'character', skill_phase: 'character', phase_end: 'character',
 };
@@ -116,7 +116,14 @@ const SFX = {
   upgrade: (a, p, v) => { T(a, { type: 'sawtooth', f0: 300 * p, f1: 900 * p, dur: 0.25, vol: 0.1 * v, lp: 2500 }); T(a, { type: 'triangle', f0: 1175 * p, dur: 0.3, vol: 0.2 * v, at: 0.18 }); T(a, { type: 'triangle', f0: 1568 * p, dur: 0.4, vol: 0.16 * v, at: 0.26 }); },
   evolve: (a, p, v) => { T(a, { type: 'sawtooth', f0: 150, f1: 700, dur: 0.7, vol: 0.12 * v, lp: 2200 }); [523, 659, 784, 1046, 1318].forEach((f, i) => T(a, { type: 'triangle', f0: f, dur: 0.9, vol: 0.15 * v, at: 0.5 + i * 0.06, vib: 3 })); N(a, { f0: 5000, f1: 9000, type: 'highpass', dur: 0.8, vol: 0.08 * v, at: 0.5 }); T(a, { type: 'sine', f0: 90, f1: 40, dur: 0.5, vol: 0.4 * v, at: 0.5 }); },
   pick: (a, p, v) => { [988, 1319, 1760].forEach((f, i) => T(a, { type: 'sine', f0: f * p, dur: 0.25, vol: 0.18 * v, at: i * 0.06, vib: 5 })); },
-  shoot_arrow: (a, p, v) => { N(a, { f0: 2200 * p, f1: 900 * p, q: 1.2, dur: 0.08, vol: 0.12 * v }); T(a, { type: 'triangle', f0: 420 * p, f1: 210 * p, dur: 0.09, vol: 0.1 * v }); },
+  // Sen Đá nhả gai: "pụp" mềm của hạt gai + tiếng lá xào xạc (thay tiếng dây cung)
+  shoot_arrow: (a, p, v) => { T(a, { type: 'sine', f0: 380 * p, f1: 880 * p, dur: 0.07, vol: 0.16 * v }); N(a, { f0: 3200 * p, f1: 1500 * p, q: 1.6, dur: 0.1, vol: 0.09 * v, at: 0.01 }); T(a, { type: 'triangle', f0: 1240 * p, f1: 820 * p, dur: 0.06, vol: 0.05 * v, at: 0.03 }); },
+  sen_hop: (a, p, v) => { T(a, { type: 'sine', f0: 300 * p, f1: 640 * p, dur: 0.12, vol: 0.16 * v }); N(a, { f0: 2600, q: 1.2, dur: 0.08, vol: 0.06 * v }); },
+  sen_land: (a, p, v) => { T(a, { type: 'sine', f0: 170 * p, f1: 70 * p, dur: 0.12, vol: 0.26 * v }); N(a, { f0: 1100, q: 0.9, dur: 0.1, vol: 0.12 * v }); T(a, { type: 'triangle', f0: 1046 * p, dur: 0.16, vol: 0.1 * v, at: 0.05 }); T(a, { type: 'triangle', f0: 1568 * p, dur: 0.2, vol: 0.08 * v, at: 0.1 }); },
+  sen_wake: (a, p, v) => { T(a, { type: 'sine', f0: 420 * p, f1: 760 * p, dur: 0.14, vol: 0.14 * v }); T(a, { type: 'sine', f0: 560 * p, f1: 980 * p, dur: 0.16, vol: 0.12 * v, at: 0.1 }); },
+  sen_cheer: (a, p, v) => { [880, 1175, 1480].forEach((f, i) => T(a, { type: 'triangle', f0: f * p, f1: f * 1.04 * p, dur: 0.14, vol: 0.14 * v, at: i * 0.07, vib: 6 })); },
+  sen_hurt: (a, p, v) => { T(a, { type: 'sine', f0: 700 * p, f1: 300 * p, dur: 0.2, vol: 0.16 * v, vib: 24 }); },
+  sen_die: (a, p, v) => { T(a, { type: 'sine', f0: 620 * p, f1: 150 * p, dur: 0.5, vol: 0.18 * v, vib: 10 }); N(a, { f0: 2400, f1: 500, q: 1.4, dur: 0.4, vol: 0.07 * v, at: 0.1 }); },
   shoot_ice: (a, p, v) => { T(a, { type: 'sine', f0: 1300 * p, f1: 2000 * p, dur: 0.14, vol: 0.1 * v }); N(a, { f0: 6500, type: 'highpass', dur: 0.12, vol: 0.07 * v }); },
   shoot_fire: (a, p, v) => { N(a, { f0: 900 * p, f1: 300 * p, q: 0.8, type: 'lowpass', dur: 0.16, vol: 0.2 * v }); T(a, { type: 'sawtooth', f0: 240 * p, f1: 150 * p, dur: 0.12, vol: 0.05 * v, lp: 900 }); },
   hit: (a, p, v) => { T(a, { type: 'sine', f0: 190 * p, f1: 80 * p, dur: 0.07, vol: 0.2 * v }); N(a, { f0: 1500, q: 1, dur: 0.03, vol: 0.1 * v }); },

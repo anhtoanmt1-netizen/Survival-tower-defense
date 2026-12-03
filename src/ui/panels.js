@@ -1,11 +1,12 @@
 import { TOWER_TYPES, BRANCHES, BRANCH_IDS, computeStats } from '../config/towers.js';
+import { SEN } from '../config/art.js';
 import { audio } from '../systems/Audio.js';
 import { iconSvg, hydrateIcons } from './icons.js';
 const $ = (id) => document.getElementById(id);
 const f = (n, d = 1) => Number(n.toFixed(d)).toString().replace('.', ',');
 const ROWS = [
   ['sword', 'Sát thương', (s) => f(s.damage)], ['speed', 'Tốc độ bắn', (s) => f(s.fireRate, 2) + '/s'], ['range', 'Phạm vi', (s) => f(s.range, 2) + ' ô'],
-  ['arrows', 'Mũi tên', (s) => String(s.arrows)], ['star', 'Chí mạng', (s) => Math.round(s.critChance * 100) + '% ×' + f(s.critMult)],
+  ['arrows', 'Số gai', (s) => String(s.arrows)], ['star', 'Chí mạng', (s) => Math.round(s.critChance * 100) + '% ×' + f(s.critMult)],
 ];
 const BRANCH_ICON = { volley: 'arrows', frost: 'snow', burn: 'flame' }, ic = (n, size = 15) => iconSvg(n, { size });
 // Bảng thông tin tháp, bảng chọn nhánh, thông báo – dùng DOM để chữ rõ và nút đủ lớn trên điện thoại.
@@ -24,13 +25,13 @@ export class Panels {
   put(id, k, v) { const e = $(id); if (e[k] !== v) e[k] = v; }
   render() {
     const put = (id, k, v) => this.put(id, k, v), t = this.t, ts = this.ctl.ts, eco = this.ctl.economy, T = TOWER_TYPES[t.type], up = ts.upgradeInfo(t), s = t.stats;
-    put('tname', 'textContent', T.name); put('tlv', 'textContent', 'LV ' + t.level + (t.level >= T.maxLevel ? ' · MAX' : ''));
+    put('tname', 'textContent', T.name + ' · ' + SEN.names[t.stage ?? 0]); put('tlv', 'textContent', 'LV ' + t.level + (t.level >= T.maxLevel ? ' · MAX' : ''));
     put('tstats', 'innerHTML', ROWS.map(([icn, name, fn]) => {
       const a = fn(s), b = up.ok ? fn(up.after) : a; return `<div class="stat">${ic(icn)}<span>${name}</span><b>${a}</b>${b !== a ? `<i>→ ${b}</i>` : ''}</div>`;
     }).join('') + `<div class="stat wide">${ic('coin')}<span>Tổng đầu tư</span><b>${t.invested}</b></div>`);
     const sk = []; if (s.slowPct) sk.push(`${ic('snow', 12)} Làm chậm ${Math.round(s.slowPct * 100)}% / ${f(s.slowDur)}s${s.slowRadius ? ', lan ' + f(s.slowRadius) + ' ô' : ''}`);
     if (s.burnDps) sk.push(`${ic('flame', 12)} Cháy ${f(s.burnDps, 0)}/s trong ${f(s.burnDur)}s${s.spreadChance ? `, lan lửa ${Math.round(s.spreadChance * 100)}%` : ''}`);
-    if (s.arrows > 1) sk.push(`${ic('arrows', 12)} ${s.arrows} mũi tên/loạt`);
+    if (s.arrows > 1) sk.push(`${ic('arrows', 12)} ${s.arrows} gai/loạt`);
     put('tbranches', 'innerHTML', (t.picks.length ? t.picks.map((id, i) => `<span class="bchip" style="--c:${BRANCHES[id].color}">${ic(BRANCH_ICON[id], 14)}${BRANCHES[id].name}</span>`).join('') : '<small>Chưa chọn nhánh kỹ năng (mở khóa ở LV' + T.milestones.join(', ') + ')</small>') + (sk.length ? `<div class="sk">${sk.join('<br>')}</div>` : ''));
     const needPick = t.pending > 0, building = t.state === 'building';
     put('tpick', 'hidden', !needPick || building); put('treset', 'hidden', !t.picks.length || building); put('treset', 'innerHTML', `${ic('refresh', 14)}Đặt lại · ${ts.diff.resetCost}`);
@@ -46,7 +47,7 @@ export class Panels {
     clearTimeout(this.armT); this.sellArmed = false; this.ctl.sell(this.t);
   }
   statLine(id, s) {
-    if (id === 'volley') return `${s.arrows} mũi tên · ${f(s.fireRate, 2)}/s · chí mạng ${Math.round(s.critChance * 100)}% ×${f(s.critMult)}`;
+    if (id === 'volley') return `${s.arrows} gai · ${f(s.fireRate, 2)}/s · chí mạng ${Math.round(s.critChance * 100)}% ×${f(s.critMult)}`;
     if (id === 'frost') return s.slowPct ? `Chậm ${Math.round(s.slowPct * 100)}% · ${f(s.slowDur)}s · lan ${f(s.slowRadius)} ô` : '—';
     return s.burnDps ? `Cháy ${f(s.burnDps, 0)}/s · ${f(s.burnDur)}s · lan ${Math.round(s.spreadChance * 100)}%` : '—';
   }

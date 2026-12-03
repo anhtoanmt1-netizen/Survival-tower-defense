@@ -18,6 +18,8 @@ import { safeInsets } from '../ui/safeArea.js';
 import { SKILLS, SPEED_UPGRADE, speedUpgradeCost } from '../config/skills.js';
 import { WAVE_SETTINGS } from '../config/waves.js';
 import { FONT } from '../config/ui.js';
+import { SEN } from '../config/art.js';
+import { frameAt } from '../render/senAnim.js';
 import { audio } from '../systems/Audio.js';
 import { getDifficulty } from '../config/difficulty.js';
 const fmtT = (s) => { const t = Math.ceil(s); return t >= 60 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : String(t); };
@@ -87,11 +89,11 @@ export class UIScene extends Phaser.Scene {
     const S = (o) => o.setScrollFactor(0), W = 94, H = 96, GAP = 8; this.MW = W * 2 + GAP + 16; this.MH = H + 16; this.mCards = [];
     this.menu = S(this.add.container(0, 0).setDepth(1001).setVisible(false).setAlpha(0)); this.menuBg = S(this.add.graphics()); this.menu.add(this.menuBg);
     const defs = [
-      { kind: 'tower', name: 'Tháp cung tên', tex: 'tower_0', h: 50, accent: 0xe0b13a, cost: () => game.ts.buildCost() },
+      { kind: 'tower', name: 'Sen Đá', tex: SEN.atlas, frame: 'idle_1', h: 76, accent: 0x7fd04a, cost: () => game.ts.buildCost() },
       { kind: 'wall', name: 'Tường', tex: 'wall', h: 40, accent: 0xd35a4a, cost: () => game.ts.wallCost() },
     ];
     defs.forEach((d, i) => {
-      const c = S(this.add.container((i - 0.5) * (W + GAP), 0)), bg = S(this.add.graphics()), icon = S(this.add.image(0, -8, d.tex)).setOrigin(0.5, 0.5);
+      const c = S(this.add.container((i - 0.5) * (W + GAP), 0)), bg = S(this.add.graphics()), icon = S(this.add.image(0, -4, d.tex, d.frame)).setOrigin(0.5, 0.5); if (d.frame) this.cardSen = icon;
       icon.setScale(d.h / icon.height); const name = S(this.add.text(0, H / 2 - 30, d.name, { fontFamily: FONT, fontSize: '10.5px', fontStyle: '800', color: '#fff' }).setOrigin(0.5)), coin = S(this.add.image(-14, H / 2 - 13, 'ui_icon_coin').setDisplaySize(15, 15).setTint(0xffd24a));
       const price = S(this.add.text(-4, H / 2 - 13, '', { fontFamily: FONT, fontSize: '13px', fontStyle: '800', color: '#ffe9a0' }).setOrigin(0, 0.5)), zone = S(this.add.rectangle(0, 0, W, H, 0x000000, 0.001).setInteractive());
       const paint = (hot) => { bg.clear(); glassPanel(bg, -W / 2, -H / 2, W, H, 12, { accent: d.accent, body: hot ? 0x2c4636 : 0x203528, alpha: 1, hot, shadow: false }); bg.fillStyle(d.accent, hot ? 0.24 : 0.16).fillRoundedRect(-W / 2 + 4, -H / 2 + 4, W - 8, 28, { tl: 8, tr: 8, bl: 3, br: 3 }); };
@@ -186,6 +188,7 @@ export class UIScene extends Phaser.Scene {
   }
   update(_, ms) {
     this.joystick.update(Math.min(0.05, ms / 1000));
+    if (this.cardSen && this.buildOpen) { this.cardT = (this.cardT || 0) + ms / 1000; const f = frameAt('idle', this.cardT); if (f !== this.cardF) { this.cardF = f; this.cardSen.setFrame(f); } }   // Sen Đá trên thẻ xây thở nhè nhẹ
     const { map, player, camera: cam, game } = this.d, S = this.mmSize, sx = S / map.width, sy = S / map.height, x0 = this.mmX - S, y0 = this.mmY, ts = 32;
     const dir = game.director, world = game.world, k = player.skills, diff = game.diff;
     // minimap động

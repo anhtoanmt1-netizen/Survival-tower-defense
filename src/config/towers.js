@@ -1,7 +1,7 @@
 // Tháp & nhánh kỹ năng. Thêm tháp mới: thêm vào TOWER_TYPES. Thêm nhánh: thêm vào BRANCHES.
 export const TOWER_TYPES = {
   archer: {
-    id: 'archer', name: 'Tháp cung tên', maxLevel: 15, milestones: [3, 5, 7, 9, 12, 15], // cấp mở khóa chọn nhánh
+    id: 'archer', name: 'Sen Đá', maxLevel: 15, milestones: [3, 5, 7, 9, 12, 15], // cấp mở khóa chọn nhánh
     base: { damage: 14, range: 3.8, fireRate: 1.3, arrows: 1, critChance: 0.05, critMult: 1.5 },
     perLevel: { damage: 1.2, range: 0.25, fireRate: 1.07 }, // damage, fireRate: nhân; range: cộng (ô)
     arrowSpeed: 11, fanAngle: 0.22,
@@ -9,15 +9,15 @@ export const TOWER_TYPES = {
 };
 // effect: add = cộng dồn; set = lấy giá trị bậc cao nhất
 export const BRANCHES = {
-  volley: { name: 'Mũi tên liên hoàn', icon: '🏹', color: '#e0b13a', desc: 'Nhiều mũi tên, bắn nhanh, chí mạng.', tiers: [
-    { text: 'Bắn 2 mũi tên cùng lúc', add: { arrows: 1 } },
+  volley: { name: 'Gai liên hoàn', icon: '🏹', color: '#e0b13a', desc: 'Nhiều gai cùng lúc, bắn nhanh, chí mạng.', tiers: [
+    { text: 'Nhả 2 gai cùng lúc', add: { arrows: 1 } },
     { text: '+15% tốc độ bắn', add: { fireRatePct: 0.15 } },
     { text: '+10% tỷ lệ chí mạng', add: { critChance: 0.10 } },
     { text: '+0,5 sát thương chí mạng', add: { critMult: 0.5 } },
-    { text: '3 mũi tên theo hình quạt', add: { arrows: 1 } },
+    { text: '3 gai theo hình quạt', add: { arrows: 1 } },
     { text: '+20% tốc độ bắn, +10% chí mạng', add: { fireRatePct: 0.2, critChance: 0.1 } },
   ] },
-  frost: { name: 'Mũi tên băng', icon: '❄️', color: '#5ab4f0', desc: 'Làm chậm và khống chế quái vật.', tiers: [
+  frost: { name: 'Gai băng', icon: '❄️', color: '#5ab4f0', desc: 'Làm chậm và khống chế quái vật.', tiers: [
     { text: 'Làm chậm 25% trong 1,5s', set: { slowPct: 0.25 }, add: { slowDur: 1.5 } },
     { text: '+1s thời gian làm chậm', add: { slowDur: 1 } },
     { text: 'Băng lan: làm chậm quái trong 1 ô quanh mục tiêu', set: { slowRadius: 1 } },
@@ -25,7 +25,7 @@ export const BRANCHES = {
     { text: 'Phạm vi băng 1,8 ô, +0,5s', set: { slowRadius: 1.8 }, add: { slowDur: 0.5 } },
     { text: 'Làm chậm 55%, +1s', set: { slowPct: 0.55 }, add: { slowDur: 1 } },
   ] },
-  burn: { name: 'Mũi tên thiêu đốt', icon: '🔥', color: '#e8643a', desc: 'Sát thương cháy theo thời gian, lan lửa.', tiers: [
+  burn: { name: 'Gai thiêu đốt', icon: '🔥', color: '#e8643a', desc: 'Sát thương cháy theo thời gian, lan lửa.', tiers: [
     { text: 'Gây cháy: 4 sát thương/s trong 3s', add: { burnDps: 4, burnDur: 3 } },
     { text: '+3 sát thương cháy/s', add: { burnDps: 3 } },
     { text: '+2s thời gian cháy', add: { burnDur: 2 } },

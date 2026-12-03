@@ -19,7 +19,7 @@ Game mobile Android 2D pixel art góc nhìn 3/4. Công nghệ: **Phaser 3 + Vite
 | Va chạm quái–địa hình, quái–quái (đẩy nhau), quái tấn công người chơi: −1 HP, miễn thương 1,2s, nhấp nháy, rung màn hình, chết khi hết 3 HP | ✅ |
 | Object Pooling slime (logic + sprite), giới hạn 150 quái đồng thời, vượt giới hạn thì xếp hàng chờ (không xóa quái cũ) | ✅ |
 | Công thức 100 đợt phi tuyến, đợt tự tới theo đồng hồ (không cần diệt hết), mốc thử thách 10/20/…/100 có slime vàng, HUD đợt/đếm ngược/số slime | 🟡 bản đầu để chơi thử; cân bằng + giao diện đầy đủ ở Giai đoạn 4 |
-| Tháp cung tên 1 ô: tự phát hiện/chọn mục tiêu/xoay cung/bắn, mũi tên bay có hiệu ứng trúng, chí mạng | ✅ có test mô phỏng |
+| Tháp **Sen Đá** (2x2 ô): tự phát hiện/chọn mục tiêu/quay mặt/nhả gai, gai bay có hiệu ứng trúng, chí mạng | ✅ có test mô phỏng |
 | Xây tháp: nút XÂY → thẻ tháp → kéo bóng mờ (xanh/đỏ, hiện tầm bắn) → thả; 2s xây, thanh tiến trình, hiệu ứng hoàn thành | ✅ (chưa thử trên thiết bị thật) |
 | Điều kiện xây: cây/đá/sông/bụi, ngoài bản đồ, ô có tháp, ô có nhân vật; chống xây trùng | ✅ |
 | **Kiểm tra đường đi trước khi xây**: dùng cùng FlowField/quy tắc địa hình với AI quái, kiểm tra MỌI cổng đang hoạt động và mọi người chơi còn sống; chặn thì từ chối đúng thông báo, không trừ vàng, không đổi bản đồ | ✅ có test |
@@ -43,7 +43,7 @@ Game mobile Android 2D pixel art góc nhìn 3/4. Công nghệ: **Phaser 3 + Vite
 | Giá tháp | Cố định (không tăng theo số tháp/thời gian): 60 ở Dễ/Thường/Khó; 75 Rất Khó; 95 Ác Mộng |
 | Chiến đấu | Thanh máu trên đầu quái (vệt trắng tụt dần, tự ẩn sau 3s), số sát thương nổi (thường: trắng nhỏ; chí mạng: vàng to bật nảy + "!"; cháy/băng có màu riêng), ánh sáng cộng màu, vệt đạn, va chạm riêng cho tên/băng/lửa. Hiệu ứng tự giảm mật độ khi quá đông (`config/fx.js`) |
 | Bản đồ | Nền/sông/hồ/đá lấy từ `Background.png`, cây từ `Tree.png` (loài chia theo vùng: sồi, thông, vườn táo, hoa anh đào, phong đỏ, tre). Màu đã được làm dịu, các ô có mép mờ chồng lên nhau để hòa thành một. Cây lay nhẹ, lá/cánh hoa rơi. Nền nướng theo mảng khi camera tới gần (bộ nhớ ổn định). Thuật toán **edition 2027** dựng bố cục có chủ đề: quảng trường lát đá, 8 đường quanh co ra 8 cổng, sông vòng cung có bến, hồ + bãi cát, mỗi cung một chủ đề (rừng / vườn cây thành hàng / cụm đá / đồng cỏ), vành đai rừng. Edition 2026 giữ nguyên để Map ID cũ vẫn tái tạo |
-| Tháp | Hình từ `Tower.png`: LV1–4 hình đầu; LV5, 7, 9, 12, 15 tiến hóa (hiệu ứng chớp + vòng sáng + âm thanh). Ánh sáng riêng theo nhánh (vàng/xanh băng/cam lửa) và cấp |
+| Tháp | **Sen Đá** (atlas `public/assets/sen/`): 6 hình tiến hóa LV1–4 / 5 / 7 / 9 / 12 / 15 (Sen Mầm → Sen Non → Sen Xanh → Sen Gió → Sen Nguyệt → Sen Vương), mỗi hình lớn hơn và thêm lớp hiệu ứng (lá/tia sáng bay quanh, vòng gió, vầng trăng, lấp lánh). Hệ màu gai theo nhánh: tự nhiên / băng / lửa. Xem mục *Sen Đá* bên dưới |
 | Điều khiển | Đã bỏ hoàn toàn chạm để di chuyển. Chạm bản đồ chỉ chọn tháp. Di chuyển: joystick / WASD |
 | Màn hình | Dọc / Ngang / Tự xoay; khi ngang: 19.5:9, 16:9 hoặc Toàn màn hình. Tầm nhìn camera: thanh kéo 7–26 ô + 3 mức Gần (9, như cũ) / Xa (13) / Rộng (18) |
 | Cài đặt & UI | Menu Cài đặt thống nhất (menu chính, tạm dừng, nút ⚙ nằm cạnh minimap; trong ván có thêm mục mã bản đồ / chép mã / tạm dừng / về menu). Font Montserrat toàn game. Nút điều khiển mới có khung viền, trạng thái nhấn/sẵn sàng/kích hoạt/hồi chiêu; joystick mới; HUD chỉ hiện chữ, nền trong suốt |
@@ -120,7 +120,7 @@ src/sim/       logic thuần: monster, world, director, towers (xây/nâng cấp
 src/systems/   cầu nối sim → Phaser (MonsterRenderer, pooling sprite)
 src/config/    cấu hình chung, chủ đề (themes/)
 src/map/       tiles, mapId, generators/ (theo phiên bản), postprocess (dùng chung), validate, grid, gates
-src/render/    world.js (nền theo mảng, cây/đá, lá rơi), uiTextures, towerTextures (hiệu ứng), farmer, slime
+src/render/    world.js (nền theo mảng, cây/đá, lá rơi), uiTextures, towerTextures (hiệu ứng chung), senAnim (hoạt ảnh Sen Đá, thuần), farmer, slime
 src/ui/        screen (hướng/tỷ lệ), settingsPanel, ActionButton, panels
 public/assets/ tile, vật thể, cây, tháp (cắt từ Background/Tree/Tower.png)
 src/render/    texture pixel art, sprite nông dân
@@ -134,7 +134,7 @@ Thêm chủ đề mới: tạo `config/themes/<ten>.js`, đăng ký trong `theme
 ## Nâng cấp v0.8 (tường, mở khóa cấp, Build UI, tài nguyên mới)
 - **Tường** (`Wall.png`): 1 ô, 5 vàng, chặn đường quái (FlowField + va chạm); kỹ năng Xuyên vật thể vẫn đi qua; chạm 2 lần để phá. Chạy cả chế độ nhiều người (lệnh `wall`/`sellwall`, sự kiện `wl`, `PROTOCOL_VERSION = 2`).
 - **Mở khóa cấp độ**: `config/progress.js` — phải thắng tuần tự; cấp khóa bị làm mờ + ổ khóa, không chọn/bắt đầu được.
-- **Build UI**: thẻ icon Tháp / Tường, hoạt ảnh mở/đóng.
+- **Build UI**: thẻ Sen Đá (đang thở) / Tường, hoạt ảnh mở/đóng. Kéo thẻ ra bản đồ: Sen Đá chạy theo ngón tay (hoạt ảnh `move`).
 - **Minimap** dùng cùng bộ ghép địa hình với bản xem trước (cổng, tường, tháp cùng phong cách).
 - **Tài nguyên** dựng lại bằng `tools/build_new_assets.py` (nhân vật 12 khung, tháp + đuốc, tường) và `tools/build_object_assets.py` (cây 504px) ở độ phân giải cao hơn để không bị mờ.
 
@@ -189,3 +189,24 @@ Lối chơi (tốc độ, sát thương, spawn, cân bằng) **giống hệt** �
 
 ### Joystick nổi (Cài đặt → Màn hình → Điều khiển)
 Mặc định là joystick **cố định** ở góc dưới-trái. Bật "Joystick nổi" để đế joystick xuất hiện ngay dưới ngón khi chạm vùng thuận tay trái và trượt theo ngón khi kéo xa. Vùng kích hoạt: màn **ngang** giữ nguyên (nửa trái, từ 38% chiều cao xuống đáy); màn **dọc** là nửa trái và chỉ 40% dưới cùng của màn hình. Lựa chọn được lưu (`controls.floatingJoystick`).
+
+## Sen Đá (tháp phòng thủ)
+
+Tháp là nhân vật **Sen Đá** (bộ `lotus_chibi_assets`), vẫn chiếm 2x2 ô, vẫn bắn tự động và có đủ cấp/nhánh kỹ năng như trước (`id` nội bộ vẫn là `archer` để giữ tương thích giao thức/test). Logic mô phỏng KHÔNG đổi; toàn bộ phần mới là trình bày:
+
+| Hoạt ảnh gốc | Dùng cho |
+|---|---|
+| idle (7) | đứng thở khi không có quái |
+| expression | angry = có quái trong tầm; calm = thi thoảng thư giãn; sleepy = quá 16s không có quái (thức dậy khi quái tới); sad = bị làm chậm tốc bắn / thua ván |
+| attack (6) | 3 khung gồng ĐỒNG BỘ với đếm ngược `t.cd` của mô phỏng → khung 4 nhả gai đúng lúc phát bắn → 2 khung thu chiêu (nhanh dần theo tốc độ bắn) |
+| projectile (6) | gai bay theo hình tiến hóa (nhỏ → lớn); chí mạng lớn hơn một bậc; 3 hệ màu |
+| fx attack_fx / impact / secondary | vòng gồng, vầng trăng chém theo hướng bắn, chớp trúng đích, mảnh vỡ khi chí mạng, lá/sao bay quanh theo hình tiến hóa |
+| jump (4) | xây xong: thức dậy nhảy lên và đáp xuống; tiến hóa: bật cao + chớp sáng + đáp mạnh |
+| victory (4) | nâng cấp / chọn nhánh / thắng ván |
+| hurt (4) | bị slime V2 làm yếu (mở đầu), choáng (sao) khi bị ảo giác/khóa, đặt lại nhánh |
+| die (3) | bị bán: gục xuống rồi tan thành lá |
+| move (8) | bóng kéo-thả: Sen Đá chạy theo ngón tay khi đặt tháp |
+
+- Hoạt ảnh trang trí/nâng cấp chạy theo đồng hồ THẬT (vẫn sống khi mở bảng tháp làm game tạm dừng); đòn đánh bám theo đồng hồ mô phỏng (đúng với X2/X3, tạm dừng).
+- Code: `src/render/senAnim.js` (thuần, có test `tests/senAnim.test.mjs`), `src/systems/TowerRenderer.js`, `src/systems/SpriteFx.js`, cấu hình `SEN` trong `src/config/art.js`, âm thanh `sen_*` trong `Audio.js`.
+- **Dựng lại atlas:** giải nén `lotus_chibi_assets.zip` (thư mục `lotus_assets`) vào `tools/src/sen_da/` rồi chạy `python3 tools/build_sen_da_assets.py` (cần Pillow + numpy). Chỉ commit atlas đầu ra (`public/assets/sen/*`), không commit bản gốc. Nếu đổi tỉ lệ `S_CHAR` trong tool phải đổi `SEN.cell/pivot/wpp` ở `art.js` (test sẽ báo lệch).

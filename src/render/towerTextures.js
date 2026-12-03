@@ -1,6 +1,6 @@
 import { make, rect, disc } from './textures.js';
 import { createFlameTextures } from './flameFx.js';
-// Texture hiệu ứng + mũi tên + giàn giáo xây dựng (hình tháp thật lấy từ Tower.png, nạp ở GameScene.preload).
+// Texture hiệu ứng dùng chung (hạt, vòng, quầng sáng, bóng). Tháp Sen Đá + đạn gai + hiệu ứng riêng nằm trong atlas public/assets/sen (nạp ở preloadWorldAssets).
 export function createFxTextures(scene) {
   createFlameTextures(scene);
   make(scene, 'tower_scaffold', 52, 64, (c) => {

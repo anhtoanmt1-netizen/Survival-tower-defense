@@ -2,16 +2,16 @@ import Phaser from 'phaser';
 import { T } from '../map/tiles.js';
 import { makeNoise } from '../core/rng.js';
 import { GAME_CONFIG } from '../config/gameConfig.js';
-import { TREE_ZONES, assetManifest } from '../config/art.js';
+import { TREE_ZONES, assetManifest, ATLASES } from '../config/art.js';
 import { VISUAL } from '../config/visual.js';
 import { ASSET_MANIFEST } from '../map/terrain/registryIndex.js';
 import { rockSprite, treeSpecies } from '../map/terrain/autoterrain.js';
 import { TERRAIN_THEMES } from '../map/terrain/themes.js';
 import { F } from '../map/terrain/classes.js';
 const TS = GAME_CONFIG.tileSize, vh = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0, rnd = (r) => r[0] + Math.random() * (r[1] - r[0]);
-export function preloadWorldAssets(scene) { scene.load.setPath('assets/'); for (const [k, f] of [...assetManifest(), ...ASSET_MANIFEST]) scene.load.image(k, f); }
+export function preloadWorldAssets(scene) { scene.load.setPath('assets/'); for (const [k, f] of [...assetManifest(), ...ASSET_MANIFEST]) scene.load.image(k, f); for (const [k, png, json] of ATLASES) scene.load.atlas(k, png, json); }
 // Tranh sơn dầu không phải pixel art -> lọc tuyến tính cho mượt (sprite nhân vật/slime vẫn pixel art)
-export function smoothWorldTextures(scene) { for (const [k] of [...assetManifest(), ...ASSET_MANIFEST]) if (scene.textures.exists(k)) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR); }
+export function smoothWorldTextures(scene) { for (const [k] of [...assetManifest(), ...ASSET_MANIFEST]) if (scene.textures.exists(k)) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR); for (const [k] of ATLASES) if (scene.textures.exists(k)) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR); }
 
 // Cây / đá / bụi + BÓNG TIẾP ĐẤT. Bản đồ mới: cây 2x2 ô theo map.trees (neo giữa đáy, chân cây nằm trong 2 ô dưới); bản đồ cũ: cây 1 ô theo từng ô.
 // Y-sorting: depth = y chân vật thể (thế giới px). Bóng ở depth 0.5: trên nền, dưới mọi vật thể.
